@@ -48,9 +48,13 @@ struct libmodi_sparse_image_header
  	 */
 	uint32_t number_of_bands;
 
-	/* The band references
+	/* The band data offsets, where 0 represents a sparse band
 	 */
-	uint32_t *band_references;
+	off64_t *band_data_offsets;
+
+	/* The next index node offset
+	 */
+	off64_t next_index_node_offset;
 };
 
 int libmodi_sparse_image_header_initialize(
@@ -59,6 +63,20 @@ int libmodi_sparse_image_header_initialize(
 
 int libmodi_sparse_image_header_free(
      libmodi_sparse_image_header_t **sparse_image_header,
+     libcerror_error_t **error );
+
+int libmodi_sparse_image_header_read_band_indexes(
+     libmodi_sparse_image_header_t *sparse_image_header,
+     const uint8_t *data,
+     size_t data_size,
+     off64_t bands_offset,
+     libcerror_error_t **error );
+
+int libmodi_sparse_image_header_read_index_node_data(
+     libmodi_sparse_image_header_t *sparse_image_header,
+     const uint8_t *data,
+     size_t data_size,
+     off64_t index_node_offset,
      libcerror_error_t **error );
 
 int libmodi_sparse_image_header_read_data(

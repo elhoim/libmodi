@@ -2925,10 +2925,10 @@ int libmodi_internal_handle_open_read_sparse_image(
 	libmodi_sparse_image_header_t *sparse_image_header = NULL;
 	static char *function                              = "libmodi_internal_handle_open_read_sparse_image";
 	size64_t band_data_size                            = 0;
+	size64_t segment_data_size                         = 0;
 	off64_t band_data_offset                           = 0;
 	uint32_t band_data_range_flags                     = 0;
-	uint32_t band_reference                            = 0;
-	uint32_t band_reference_index                      = 0;
+	uint32_t band_index                                = 0;
 	int result                                         = 0;
 
 	if( internal_handle == NULL )
@@ -2997,49 +2997,46 @@ int libmodi_internal_handle_open_read_sparse_image(
 		}
 		band_data_size = (size64_t) sparse_image_header->sectors_per_band * 512;
 
-		for( band_reference_index = 0;
-		     band_reference_index < sparse_image_header->number_of_bands;
-		     band_reference_index++ )
+		while( band_index < sparse_image_header->number_of_bands )
 		{
-			band_reference = sparse_image_header->band_references[ band_reference_index ];
+			band_data_offset      = sparse_image_header->band_data_offsets[ band_index ];
+			band_data_range_flags = 0;
+			segment_data_size     = band_data_size;
 
 #if defined( HAVE_DEBUG_OUTPUT )
 			if( libcnotify_verbose != 0 )
 			{
 				libcnotify_printf(
-				 "%s: band reference: %03" PRIu32 "\t\t: 0x%08" PRIx32 "",
+				 "%s: band: %03" PRIu32 " data offset\t\t: 0x%08" PRIx64 "%s\n",
 				 function,
-				 band_reference_index,
-				 band_reference );
-
-				if( band_reference == 0xffffffffUL )
-				{
-					libcnotify_printf(
-					 " (sparse)\n" );
-				}
-				else
-				{
-					libcnotify_printf(
-					 " (data offset: 0x%08" PRIx64 ")\n",
-					 4096 + ( band_reference * band_data_size ) );
-				}
+				 band_index,
+				 band_data_offset,
+				 ( band_data_offset == 0 ) ? " (sparse)" : "" );
 			}
 #endif
-			if( band_reference == 0xffffffffUL )
+			band_index++;
+
+			if( band_data_offset == 0 )
 			{
-				band_data_offset      = 0;
+				/* Combine successive sparse bands into a single segment. The segment offset is not
+				 * a multiple of the sector size so that it cannot match the offset of band data
+				 */
+				band_data_offset      = 1;
 				band_data_range_flags = LIBFDATA_RANGE_FLAG_IS_SPARSE;
-			}
-			else
-			{
-				band_data_offset      = 4096 + ( band_reference * band_data_size );
-				band_data_range_flags = 0;
+
+				while( ( band_index < sparse_image_header->number_of_bands )
+				    && ( sparse_image_header->band_data_offsets[ band_index ] == 0 ) )
+				{
+					segment_data_size += band_data_size;
+
+					band_index++;
+				}
 			}
 			if( libmodi_bands_data_handle_append_segment(
 			     internal_handle->bands_data_handle,
 			     0,
 			     band_data_offset,
-			     band_data_size,
+			     segment_data_size,
 			     band_data_range_flags,
 			     error ) != 1 )
 			{
@@ -3047,9 +3044,8 @@ int libmodi_internal_handle_open_read_sparse_image(
 				 error,
 				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 				 LIBCERROR_RUNTIME_ERROR_APPEND_FAILED,
-				 "%s: unable to append band reference: %" PRIu32 " as segment to bands data handle.",
-				 function,
-				 band_reference_index );
+				 "%s: unable to append segment to bands data handle.",
+				 function );
 
 				goto on_error;
 			}
