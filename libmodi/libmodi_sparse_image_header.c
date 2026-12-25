@@ -127,10 +127,10 @@ int libmodi_sparse_image_header_free(
 	}
 	if( *sparse_image_header != NULL )
 	{
-		if( ( *sparse_image_header )->band_references != NULL )
+		if( ( *sparse_image_header )->band_data_offsets != NULL )
 		{
 			memory_free(
-			 ( *sparse_image_header )->band_references );
+			 ( *sparse_image_header )->band_data_offsets );
 		}
 		memory_free(
 		 *sparse_image_header );
@@ -140,23 +140,149 @@ int libmodi_sparse_image_header_free(
 	return( 1 );
 }
 
-/* Reads a sparse image header
- * Returns 1 if successful, 0 if the signature does not match or -1 on error
+/* Reads the band indexes of a sparse image header or index node
+ * Returns 1 if successful or -1 on error
  */
-int libmodi_sparse_image_header_read_data(
+int libmodi_sparse_image_header_read_band_indexes(
      libmodi_sparse_image_header_t *sparse_image_header,
      const uint8_t *data,
      size_t data_size,
+     off64_t bands_offset,
      libcerror_error_t **error )
 {
-	static char *function          = "libmodi_sparse_image_header_read_data";
-	size_t bands_table_data_size   = 0;
-	size_t data_offset             = 0;
-	uint32_t bands_table_index     = 0;
-	uint32_t bands_table_reference = 0;
+	static char *function      = "libmodi_sparse_image_header_read_band_indexes";
+	size_t data_offset         = 0;
+	size64_t band_data_size    = 0;
+	uint32_t band_index        = 0;
+	uint32_t number_of_entries = 0;
+	uint32_t table_index       = 0;
+
+	if( sparse_image_header == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid sparse image header.",
+		 function );
+
+		return( -1 );
+	}
+	if( sparse_image_header->band_data_offsets == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_MISSING,
+		 "%s: invalid sparse image header - missing band data offsets.",
+		 function );
+
+		return( -1 );
+	}
+	if( data == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid data.",
+		 function );
+
+		return( -1 );
+	}
+	if( data_size > (size_t) SSIZE_MAX )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_EXCEEDS_MAXIMUM,
+		 "%s: invalid data size value exceeds maximum.",
+		 function );
+
+		return( -1 );
+	}
+	band_data_size = (size64_t) sparse_image_header->sectors_per_band * 512;
+
+	number_of_entries = sparse_image_header->number_of_bands;
+
+	if( (size_t) number_of_entries > ( data_size / 4 ) )
+	{
+		number_of_entries = (uint32_t) ( data_size / 4 );
+	}
+	if( ( bands_offset < 0 )
+	 || ( (uint64_t) bands_offset > ( (uint64_t) INT64_MAX - ( number_of_entries * band_data_size ) ) ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid bands offset value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
+	for( table_index = 0;
+	     table_index < number_of_entries;
+	     table_index++ )
+	{
+		byte_stream_copy_to_uint32_big_endian(
+		 &( data[ data_offset ] ),
+		 band_index );
+
+		data_offset += 4;
 
 #if defined( HAVE_DEBUG_OUTPUT )
-	uint32_t value_32bit           = 0;
+		if( libcnotify_verbose != 0 )
+		{
+			libcnotify_printf(
+			 "%s: bands table reference: %03" PRIu32 "\t: 0x%08" PRIx32 " (%" PRIi32 ")\n",
+			 function,
+			 table_index,
+			 band_index,
+			 (int32_t) band_index );
+		}
+#endif
+		if( band_index != 0 )
+		{
+			if( band_index > sparse_image_header->number_of_bands )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+				 "%s: invalid bands table reference value out of bounds.",
+				 function );
+
+				return( -1 );
+			}
+			sparse_image_header->band_data_offsets[ band_index - 1 ] = bands_offset + ( table_index * band_data_size );
+		}
+	}
+#if defined( HAVE_DEBUG_OUTPUT )
+	if( libcnotify_verbose != 0 )
+	{
+		libcnotify_printf(
+		 "\n" );
+	}
+#endif
+	return( 1 );
+}
+
+/* Reads a sparse image index node
+ * Returns 1 if successful or -1 on error
+ */
+int libmodi_sparse_image_header_read_index_node_data(
+     libmodi_sparse_image_header_t *sparse_image_header,
+     const uint8_t *data,
+     size_t data_size,
+     off64_t index_node_offset,
+     libcerror_error_t **error )
+{
+	static char *function           = "libmodi_sparse_image_header_read_index_node_data";
+	uint64_t next_index_node_offset = 0;
+
+#if defined( HAVE_DEBUG_OUTPUT )
+	uint32_t value_32bit            = 0;
 #endif
 
 	if( sparse_image_header == NULL )
@@ -170,13 +296,177 @@ int libmodi_sparse_image_header_read_data(
 
 		return( -1 );
 	}
-	if( sparse_image_header->band_references != NULL )
+	if( data == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid data.",
+		 function );
+
+		return( -1 );
+	}
+	if( ( data_size < sizeof( modi_sparse_image_index_node_t ) )
+	 || ( data_size > (size_t) SSIZE_MAX ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid data size value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
+	if( ( index_node_offset < 0 )
+	 || ( index_node_offset > (off64_t) ( INT64_MAX - 4096 ) ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid index node offset value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
+#if defined( HAVE_DEBUG_OUTPUT )
+	if( libcnotify_verbose != 0 )
+	{
+		libcnotify_printf(
+		 "%s: sparse image index node data:\n",
+		 function );
+		libcnotify_print_data(
+		 data,
+		 sizeof( modi_sparse_image_index_node_t ),
+		 LIBCNOTIFY_PRINT_DATA_FLAG_GROUP_DATA );
+	}
+#endif
+	if( memory_compare(
+	     ( (modi_sparse_image_index_node_t *) data )->signature,
+	     modi_sparse_image_signature,
+	     4 ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_UNSUPPORTED_VALUE,
+		 "%s: unsupported index node signature.",
+		 function );
+
+		return( -1 );
+	}
+	byte_stream_copy_to_uint64_big_endian(
+	 ( (modi_sparse_image_index_node_t *) data )->next_index_node_offset,
+	 next_index_node_offset );
+
+#if defined( HAVE_DEBUG_OUTPUT )
+	if( libcnotify_verbose != 0 )
+	{
+		byte_stream_copy_to_uint32_big_endian(
+		 ( (modi_sparse_image_index_node_t *) data )->index_node_number,
+		 value_32bit );
+		libcnotify_printf(
+		 "%s: index node number\t\t: %" PRIu32 "\n",
+		 function,
+		 value_32bit );
+
+		byte_stream_copy_to_uint32_big_endian(
+		 ( (modi_sparse_image_index_node_t *) data )->unknown1,
+		 value_32bit );
+		libcnotify_printf(
+		 "%s: unknown1\t\t\t\t: %" PRIu32 "\n",
+		 function,
+		 value_32bit );
+
+		libcnotify_printf(
+		 "%s: next index node offset\t: 0x%08" PRIx64 "\n",
+		 function,
+		 next_index_node_offset );
+
+		libcnotify_printf(
+		 "%s: unknown2:\n",
+		 function );
+		libcnotify_print_data(
+		 ( (modi_sparse_image_index_node_t *) data )->unknown2,
+		 36,
+		 LIBCNOTIFY_PRINT_DATA_FLAG_GROUP_DATA );
+	}
+#endif /* defined( HAVE_DEBUG_OUTPUT ) */
+
+	/* Index nodes are stored in order, which also prevents reading the same index node more than once
+	 */
+	if( ( next_index_node_offset != 0 )
+	 && ( ( next_index_node_offset <= (uint64_t) index_node_offset )
+	  ||  ( next_index_node_offset > (uint64_t) INT64_MAX ) ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid next index node offset value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
+	if( libmodi_sparse_image_header_read_band_indexes(
+	     sparse_image_header,
+	     &( data[ sizeof( modi_sparse_image_index_node_t ) ] ),
+	     data_size - sizeof( modi_sparse_image_index_node_t ),
+	     index_node_offset + 4096,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_READ_FAILED,
+		 "%s: unable to read band indexes.",
+		 function );
+
+		return( -1 );
+	}
+	sparse_image_header->next_index_node_offset = (off64_t) next_index_node_offset;
+
+	return( 1 );
+}
+
+/* Reads a sparse image header
+ * Returns 1 if successful, 0 if the signature does not match or -1 on error
+ */
+int libmodi_sparse_image_header_read_data(
+     libmodi_sparse_image_header_t *sparse_image_header,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	static char *function           = "libmodi_sparse_image_header_read_data";
+	size_t band_data_offsets_size   = 0;
+	size_t data_offset              = 0;
+	uint64_t next_index_node_offset = 0;
+
+#if defined( HAVE_DEBUG_OUTPUT )
+	uint32_t value_32bit            = 0;
+#endif
+
+	if( sparse_image_header == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid sparse image header.",
+		 function );
+
+		return( -1 );
+	}
+	if( sparse_image_header->band_data_offsets != NULL )
 	{
 		libcerror_error_set(
 		 error,
 		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 		 LIBCERROR_RUNTIME_ERROR_VALUE_ALREADY_SET,
-		 "%s: invalid sparse image header - band references value already set.",
+		 "%s: invalid sparse image header - band data offsets value already set.",
 		 function );
 
 		return( -1 );
@@ -231,6 +521,10 @@ int libmodi_sparse_image_header_read_data(
 	 ( (modi_sparse_image_header_t *) data )->number_of_sectors,
 	 sparse_image_header->number_of_sectors );
 
+	byte_stream_copy_to_uint64_big_endian(
+	 ( (modi_sparse_image_header_t *) data )->next_index_node_offset,
+	 next_index_node_offset );
+
 #if defined( HAVE_DEBUG_OUTPUT )
 	if( libcnotify_verbose != 0 )
 	{
@@ -269,12 +563,17 @@ int libmodi_sparse_image_header_read_data(
 		 sparse_image_header->number_of_sectors );
 
 		libcnotify_printf(
-		 "%s: unknown3:\n",
-		 function );
-		libcnotify_print_data(
+		 "%s: next index node offset\t: 0x%08" PRIx64 "\n",
+		 function,
+		 next_index_node_offset );
+
+		byte_stream_copy_to_uint32_big_endian(
 		 ( (modi_sparse_image_header_t *) data )->unknown3,
-		 12,
-		 LIBCNOTIFY_PRINT_DATA_FLAG_GROUP_DATA );
+		 value_32bit );
+		libcnotify_printf(
+		 "%s: unknown3\t\t\t\t: 0x%08" PRIx32 "\n",
+		 function,
+		 value_32bit );
 
 		byte_stream_copy_to_uint32_big_endian(
 		 ( (modi_sparse_image_header_t *) data )->unknown4,
@@ -307,6 +606,17 @@ int libmodi_sparse_image_header_read_data(
 
 		goto on_error;
 	}
+	if( next_index_node_offset > (uint64_t) INT64_MAX )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid next index node offset value out of bounds.",
+		 function );
+
+		goto on_error;
+	}
 	sparse_image_header->number_of_bands = sparse_image_header->number_of_sectors / sparse_image_header->sectors_per_band;
 
 	if( ( sparse_image_header->number_of_sectors % sparse_image_header->sectors_per_band ) != 0 )
@@ -315,7 +625,7 @@ int libmodi_sparse_image_header_read_data(
 	}
 	if( sparse_image_header->number_of_bands > 0 )
 	{
-		if( sparse_image_header->number_of_bands > (uint32_t) ( MEMORY_MAXIMUM_ALLOCATION_SIZE / sizeof( uint32_t ) ) )
+		if( sparse_image_header->number_of_bands > (uint32_t) ( MEMORY_MAXIMUM_ALLOCATION_SIZE / sizeof( off64_t ) ) )
 		{
 			libcerror_error_set(
 			 error,
@@ -326,9 +636,10 @@ int libmodi_sparse_image_header_read_data(
 
 			goto on_error;
 		}
-		bands_table_data_size = sparse_image_header->number_of_bands * sizeof( uint32_t );
-
-		if( bands_table_data_size > ( data_size - data_offset ) )
+		/* The header contains at most 1008 band indexes, additional band indexes are stored in index nodes
+		 */
+		if( ( data_size < 4096 )
+		 && ( sparse_image_header->number_of_bands > ( ( data_size - data_offset ) / sizeof( uint32_t ) ) ) )
 		{
 			libcerror_error_set(
 			 error,
@@ -339,115 +650,64 @@ int libmodi_sparse_image_header_read_data(
 
 			goto on_error;
 		}
-#if defined( HAVE_DEBUG_OUTPUT )
-		if( libcnotify_verbose != 0 )
-		{
-			libcnotify_printf(
-			 "%s: bands table data:\n",
-			 function );
-			libcnotify_print_data(
-			 &( data[ data_offset ] ),
-			 bands_table_data_size,
-			 LIBCNOTIFY_PRINT_DATA_FLAG_GROUP_DATA );
-		}
-#endif
-		sparse_image_header->band_references = (uint32_t *) memory_allocate(
-		                                                     bands_table_data_size );
+		band_data_offsets_size = sparse_image_header->number_of_bands * sizeof( off64_t );
 
-		if( sparse_image_header->band_references == NULL )
+		sparse_image_header->band_data_offsets = (off64_t *) memory_allocate(
+		                                                      band_data_offsets_size );
+
+		if( sparse_image_header->band_data_offsets == NULL )
 		{
 			libcerror_error_set(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_MEMORY,
 			 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
-			 "%s: unable to create band references.",
+			 "%s: unable to create band data offsets.",
 			 function );
 
 			goto on_error;
 		}
 		if( memory_set(
-		     sparse_image_header->band_references,
-		     0xff,
-		     bands_table_data_size ) == NULL )
+		     sparse_image_header->band_data_offsets,
+		     0,
+		     band_data_offsets_size ) == NULL )
 		{
 			libcerror_error_set(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_MEMORY,
 			 LIBCERROR_MEMORY_ERROR_SET_FAILED,
-			 "%s: unable to clear band references.",
+			 "%s: unable to clear band data offsets.",
 			 function );
 
 			goto on_error;
 		}
-		for( bands_table_index = 0;
-		     bands_table_index < sparse_image_header->number_of_bands;
-		     bands_table_index++ )
+		if( libmodi_sparse_image_header_read_band_indexes(
+		     sparse_image_header,
+		     &( data[ data_offset ] ),
+		     data_size - data_offset,
+		     4096,
+		     error ) != 1 )
 		{
-			byte_stream_copy_to_uint32_big_endian(
-			 &( data[ data_offset ] ),
-			 bands_table_reference );
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_READ_FAILED,
+			 "%s: unable to read band indexes.",
+			 function );
 
-			data_offset += 4;
-
-#if defined( HAVE_DEBUG_OUTPUT )
-			if( libcnotify_verbose != 0 )
-			{
-				libcnotify_printf(
-				 "%s: bands table reference: %03" PRIu32 "\t: 0x%08" PRIx32 " (%" PRIi32 ")\n",
-				 function,
-				 bands_table_index,
-				 bands_table_reference,
-				 (int32_t) bands_table_reference );
-			}
-#endif
-			if( bands_table_reference != 0 )
-			{
-				if( bands_table_reference > sparse_image_header->number_of_bands )
-				{
-					libcerror_error_set(
-					 error,
-					 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-					 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
-					 "%s: invalid bands table reference value out of bounds.",
-					 function );
-
-					goto on_error;
-				}
-				( sparse_image_header->band_references )[ bands_table_reference - 1 ] = bands_table_index;
-			}
+			goto on_error;
 		}
-#if defined( HAVE_DEBUG_OUTPUT )
-		if( libcnotify_verbose != 0 )
-		{
-			libcnotify_printf(
-			 "\n" );
-		}
-#endif
 	}
-#if defined( HAVE_DEBUG_OUTPUT )
-	data_offset += bands_table_data_size;
+	sparse_image_header->next_index_node_offset = (off64_t) next_index_node_offset;
 
-	if( ( libcnotify_verbose != 0 )
-	 && ( data_offset < data_size ) )
-	{
-		libcnotify_printf(
-		 "%s: trailing data:\n",
-		 function );
-		libcnotify_print_data(
-		 &( data[ data_offset ] ),
-		 data_size - data_offset,
-		 LIBCNOTIFY_PRINT_DATA_FLAG_GROUP_DATA );
-	}
-#endif
 	return( 1 );
 
 on_error:
-	if( sparse_image_header->band_references != NULL )
+	if( sparse_image_header->band_data_offsets != NULL )
 	{
 		memory_free(
-		 sparse_image_header->band_references );
+		 sparse_image_header->band_data_offsets );
 
-		sparse_image_header->band_references = 0;
+		sparse_image_header->band_data_offsets = NULL;
 	}
 	return( -1 );
 }
@@ -538,6 +798,60 @@ int libmodi_sparse_image_header_read_file_io_handle(
 		 function );
 
 		goto on_error;
+	}
+	while( ( result != 0 )
+	    && ( sparse_image_header->next_index_node_offset != 0 ) )
+	{
+		offset = sparse_image_header->next_index_node_offset;
+
+#if defined( HAVE_DEBUG_OUTPUT )
+		if( libcnotify_verbose != 0 )
+		{
+			libcnotify_printf(
+			 "%s: reading sparse image index node at offset: %" PRIi64 " (0x%08" PRIx64 ").\n",
+			 function,
+			 offset,
+			 offset );
+		}
+#endif
+		read_count = libbfio_handle_read_buffer_at_offset(
+		              file_io_handle,
+		              sparse_image_header_data,
+		              read_size,
+		              offset,
+		              error );
+
+		if( read_count != (ssize_t) read_size )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_READ_FAILED,
+			 "%s: unable to read sparse image index node data at offset: %" PRIi64 " (0x%08" PRIx64 ").",
+			 function,
+			 offset,
+			 offset );
+
+			goto on_error;
+		}
+		if( libmodi_sparse_image_header_read_index_node_data(
+		     sparse_image_header,
+		     sparse_image_header_data,
+		     read_size,
+		     offset,
+		     error ) != 1 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_IO,
+			 LIBCERROR_IO_ERROR_READ_FAILED,
+			 "%s: unable to read sparse image index node at offset: %" PRIi64 " (0x%08" PRIx64 ").",
+			 function,
+			 offset,
+			 offset );
+
+			goto on_error;
+		}
 	}
 	memory_free(
 	 sparse_image_header_data );
