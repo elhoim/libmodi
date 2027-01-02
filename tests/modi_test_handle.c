@@ -46,6 +46,7 @@
 #include <unistd.h>
 #endif
 
+#include "modi_test_function_hooks.h"
 #include "modi_test_functions.h"
 #include "modi_test_getopt.h"
 #include "modi_test_libbfio.h"
@@ -58,6 +59,10 @@
 #include "modi_test_unused.h"
 
 #include "../libmodi/libmodi_handle.h"
+
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+#include "../libmodi/libmodi_libfcache.h"
+#endif
 
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER ) && SIZEOF_WCHAR_T != 2 && SIZEOF_WCHAR_T != 4
 #error Unsupported size of wchar_t
@@ -252,6 +257,80 @@ int modi_test_handle_close_source(
 	}
 	return( result );
 }
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H )
+
+/* Tests the libmodi_handle_initialize function with the initialization of the
+ * internationalization failing. This must be the first handle that is created
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_initialize_i18n_failure(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	libmodi_handle_t *handle = NULL;
+	int result               = 0;
+
+	modi_test_bindtextdomain_attempts_before_fail = 0;
+
+	result = libmodi_handle_initialize(
+	          &handle,
+	          &error );
+
+	if( modi_test_bindtextdomain_attempts_before_fail != -1 )
+	{
+		modi_test_bindtextdomain_attempts_before_fail = -1;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_free(
+		          &handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NULL(
+		 "handle",
+		 handle );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H ) */
 
 /* Tests the libmodi_handle_initialize function
  * Returns 1 if successful or 0 if not
@@ -5898,6 +5977,2499 @@ on_error:
 
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
 
+/* Tests the libmodi_handle functions with a missing IO handle or unexpected internal values
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_unexpected_internal_values(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	libbfio_pool_t *file_io_pool               = NULL;
+	libcerror_error_t *error                   = NULL;
+	libmodi_handle_t *handle                   = NULL;
+	libmodi_internal_handle_t *internal_handle = NULL;
+	libmodi_io_handle_t *io_handle             = NULL;
+	ssize_t result                             = 0;
+	int test_index                             = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_handle_initialize(
+	          &handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	internal_handle = (libmodi_internal_handle_t *) handle;
+
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	/* Test error cases: missing IO handle
+	 */
+	io_handle                  = internal_handle->io_handle;
+	internal_handle->io_handle = NULL;
+
+	result = libmodi_handle_signal_abort(
+	          handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_open(
+	          handle,
+	          "missing_file",
+	          LIBMODI_OPEN_READ,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_open_band_data_files_file_io_pool(
+	          handle,
+	          file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_internal_handle_open_band_data_files_file_io_pool(
+	          internal_handle,
+	          file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_internal_handle_open_read(
+	          internal_handle,
+	          (libbfio_handle_t *) 0x12345678UL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_read_buffer(
+	          handle,
+	          buffer,
+	          16,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_read_buffer_at_offset(
+	          handle,
+	          buffer,
+	          16,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_set_band_data_files_path(
+	          handle,
+	          "bands",
+	          5,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_handle->access_flags = LIBMODI_ACCESS_FLAG_READ;
+
+	result = libmodi_handle_open_band_data_files(
+	          handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_open_band_data_files_file_io_pool(
+	          handle,
+	          file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_handle->access_flags = 0;
+
+	internal_handle->io_handle = io_handle;
+	io_handle                  = NULL;
+
+	/* Test error cases: write access
+	 */
+	internal_handle->access_flags = LIBMODI_ACCESS_FLAG_WRITE;
+
+	result = libmodi_handle_open_band_data_files_file_io_pool(
+	          handle,
+	          file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+	          LIBCERROR_ARGUMENT_ERROR_UNSUPPORTED_VALUE );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_handle->access_flags = LIBMODI_ACCESS_FLAG_READ;
+
+	/* Test error cases: band data file IO pool already set
+	 */
+	for( test_index = 0;
+	     test_index < 3;
+	     test_index++ )
+	{
+		internal_handle->band_data_file_io_pool = file_io_pool;
+
+		if( test_index == 0 )
+		{
+			result = libmodi_handle_open_band_data_files(
+			          handle,
+			          &error );
+		}
+		else if( test_index == 1 )
+		{
+			result = libmodi_handle_open_band_data_files_file_io_pool(
+			          handle,
+			          file_io_pool,
+			          &error );
+		}
+		else
+		{
+			result = libmodi_internal_handle_open_band_data_files_file_io_pool(
+			          internal_handle,
+			          file_io_pool,
+			          &error );
+		}
+		internal_handle->band_data_file_io_pool = NULL;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		result = libcerror_error_matches(
+		          error,
+		          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		          LIBCERROR_RUNTIME_ERROR_VALUE_ALREADY_SET );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases: block chunks data handle already set
+	 */
+	internal_handle->block_chunks_data_handle = (libmodi_block_chunks_data_handle_t *) 0x12345678UL;
+
+	result = libmodi_internal_handle_open_read_udif_image(
+	          internal_handle,
+	          (libbfio_handle_t *) 0x12345678UL,
+	          1024,
+	          &error );
+
+	internal_handle->block_chunks_data_handle = NULL;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = libmodi_handle_free(
+	          &handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( io_handle != NULL )
+	{
+		internal_handle->io_handle = io_handle;
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+
+/* Refuses to free a cache value
+ * Returns -1
+ */
+int modi_test_handle_failing_value_free(
+     intptr_t **value,
+     libcerror_error_t **error )
+{
+	*value = NULL;
+
+	libcerror_error_set(
+	 error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+	 "%s: unable to free value.",
+	 "modi_test_handle_failing_value_free" );
+
+	return( -1 );
+}
+
+/* Tests libmodi_handle_close with a data handle that fails to be freed
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_close_data_handle_failure(
+     void )
+{
+	uint8_t image_data[ 1024 ];
+	uint8_t udif_image_data[ 2048 ];
+	int value                        = 0;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libfcache_cache_t *cache         = NULL;
+	libmodi_handle_t *handle         = NULL;
+	size_t udif_image_size           = 0;
+	int result                       = 0;
+	int test_index                   = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     image_data,
+	     0,
+	     sizeof( image_data ) ) == NULL )
+	{
+		goto on_error;
+	}
+	udif_image_size = modi_test_handle_build_udif_image(
+	                   udif_image_data,
+	                   image_data,
+	                   sizeof( image_data ),
+	                   NULL,
+	                   0 );
+
+	/* A raw image uses a bands data handle (test index 0) and an UDIF image
+	 * a block chunks data handle (test index 1)
+	 */
+	for( test_index = 0;
+	     test_index < 2;
+	     test_index++ )
+	{
+		result = modi_test_open_file_io_handle(
+		          &file_io_handle,
+		          ( test_index == 0 ) ? image_data : udif_image_data,
+		          ( test_index == 0 ) ? sizeof( image_data ) : udif_image_size,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_initialize(
+		          &handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_open_file_io_handle(
+		          handle,
+		          file_io_handle,
+		          LIBMODI_OPEN_READ,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( test_index == 0 )
+		{
+			cache = ( (libmodi_internal_handle_t *) handle )->bands_data_handle->bands_cache;
+		}
+		else
+		{
+			cache = ( (libmodi_internal_handle_t *) handle )->block_chunks_data_handle->block_chunks_cache;
+		}
+		result = libfcache_cache_set_value_by_index(
+		          cache,
+		          0,
+		          0,
+		          0,
+		          1,
+		          (intptr_t *) &value,
+		          &modi_test_handle_failing_value_free,
+		          LIBFCACHE_CACHE_VALUE_FLAG_MANAGED,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_close(
+		          handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libmodi_handle_free(
+		          &handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libmodi_handle functions with a file IO handle of which the functions fail
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_failing_file_io_handle(
+     void )
+{
+	modi_test_failing_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle           = NULL;
+	libbfio_pool_t *file_io_pool               = NULL;
+	libcerror_error_t *error                   = NULL;
+	libfdata_stream_t *data_stream             = NULL;
+	libmodi_handle_t *handle                   = NULL;
+	libmodi_internal_handle_t *internal_handle = NULL;
+	off64_t result                             = 0;
+
+	/* Initialize test
+	 */
+	io_handle.failing_function = 0;
+	io_handle.offset           = 0;
+	io_handle.size             = 1024;
+	io_handle.is_open          = 0;
+
+	result = libmodi_handle_initialize(
+	          &handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	internal_handle = (libmodi_internal_handle_t *) handle;
+
+	result = modi_test_failing_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	/* Test error cases: open state of the file IO handle cannot be determined
+	 */
+	io_handle.failing_function = MODI_TEST_FAILING_FUNCTION_IS_OPEN;
+
+	result = libmodi_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBMODI_OPEN_READ,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test error cases: close of a file IO handle that was opened by the handle fails
+	 */
+	io_handle.failing_function = 0;
+
+	result = libmodi_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBMODI_OPEN_READ,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	/* Test error cases: missing data stream
+	 */
+	data_stream                  = internal_handle->data_stream;
+	internal_handle->data_stream = NULL;
+
+	result = libmodi_handle_seek_offset(
+	          handle,
+	          0,
+	          SEEK_CUR,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_handle_seek_offset(
+	          handle,
+	          0,
+	          SEEK_END,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_handle->data_stream = data_stream;
+	data_stream                  = NULL;
+
+	io_handle.failing_function = MODI_TEST_FAILING_FUNCTION_CLOSE;
+
+	result = libmodi_handle_close(
+	          handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle.failing_function = 0;
+	io_handle.is_open          = 0;
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	/* Test error cases: size of a band data file cannot be determined
+	 */
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = modi_test_failing_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = libbfio_pool_set_handle(
+	          file_io_pool,
+	          0,
+	          file_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	file_io_handle = NULL;
+
+	internal_handle->io_handle->image_type      = LIBMODI_IMAGE_TYPE_SPARSE_BUNDLE;
+	internal_handle->io_handle->number_of_bands = 1;
+	internal_handle->io_handle->band_data_size  = 1024;
+	internal_handle->io_handle->media_size      = 1024;
+
+	result = libmodi_bands_data_handle_initialize(
+	          &( internal_handle->bands_data_handle ),
+	          internal_handle->io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	io_handle.failing_function = MODI_TEST_FAILING_FUNCTION_GET_SIZE;
+
+	result = libmodi_internal_handle_open_band_data_files_file_io_pool(
+	          internal_handle,
+	          file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle.failing_function = 0;
+
+	/* Test error cases: missing file IO pool
+	 */
+	result = libmodi_internal_handle_open_band_data_files_file_io_pool(
+	          internal_handle,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bands_data_handle_free(
+	          &( internal_handle->bands_data_handle ),
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = libbfio_pool_free(
+	          &file_io_pool,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = libmodi_handle_free(
+	          &handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	io_handle.failing_function = 0;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( data_stream != NULL )
+	{
+		internal_handle->data_stream = data_stream;
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+#define MODI_TEST_HANDLE_NUMBER_OF_HOOKS	9
+
+int *modi_test_handle_hooks[ MODI_TEST_HANDLE_NUMBER_OF_HOOKS ] = {
+	&modi_test_malloc_attempts_before_fail,
+	&modi_test_memcpy_attempts_before_fail,
+	&modi_test_memset_attempts_before_fail,
+	&modi_test_realloc_attempts_before_fail,
+	&modi_test_pthread_rwlock_destroy_attempts_before_fail,
+	&modi_test_pthread_rwlock_rdlock_attempts_before_fail,
+	&modi_test_pthread_rwlock_unlock_attempts_before_fail,
+	&modi_test_pthread_rwlock_wrlock_attempts_before_fail,
+	&modi_test_closedir_attempts_before_fail };
+
+/* Sets the number of attempts before a hooked function fails
+ */
+void modi_test_handle_set_attempts_before_fail(
+      int hook_index,
+      int number_of_attempts )
+{
+#if defined( __OPTIMIZE__ )
+	/* With optimization the compiler can remove the check of the return value of
+	 * the memcpy and memset functions, therefore these are not made to fail
+	 */
+	if( ( hook_index == 1 )
+	 || ( hook_index == 2 ) )
+	{
+		return;
+	}
+#endif
+	*( modi_test_handle_hooks[ hook_index ] ) = number_of_attempts;
+}
+
+/* Determines if the hooked function has failed
+ * Returns 1 if the function has failed or 0 if not
+ */
+int modi_test_handle_has_failed(
+     int hook_index )
+{
+#if defined( __OPTIMIZE__ )
+	if( ( hook_index == 1 )
+	 || ( hook_index == 2 ) )
+	{
+		return( 0 );
+	}
+#endif
+	return( *( modi_test_handle_hooks[ hook_index ] ) == -1 );
+}
+
+/* Opens, reads and closes an image
+ * The band data file IO pool is only used for sparse bundle images
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_handle_open_read_close(
+     libmodi_handle_t *handle,
+     libbfio_handle_t *file_io_handle,
+     libbfio_pool_t *file_io_pool,
+     const uint8_t *expected_data,
+     size_t expected_data_size,
+     int hook_index_after_open,
+     int number_of_attempts,
+     libcerror_error_t **error )
+{
+	uint8_t read_buffer[ 2560 ];
+
+	static char *function = "modi_test_handle_open_read_close";
+	size64_t media_size   = 0;
+	off64_t offset        = 0;
+	ssize_t read_count    = 0;
+	int image_type        = 0;
+
+	if( libmodi_handle_open_file_io_handle(
+	     handle,
+	     file_io_handle,
+	     LIBMODI_OPEN_READ,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	if( hook_index_after_open != -1 )
+	{
+		modi_test_handle_set_attempts_before_fail(
+		 hook_index_after_open,
+		 number_of_attempts );
+	}
+	if( file_io_pool != NULL )
+	{
+		if( libmodi_handle_open_band_data_files_file_io_pool(
+		     handle,
+		     file_io_pool,
+		     error ) != 1 )
+		{
+			goto on_error;
+		}
+	}
+	if( libmodi_handle_get_image_type(
+	     handle,
+	     &image_type,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_get_media_size(
+	     handle,
+	     &media_size,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	read_count = (ssize_t) expected_data_size;
+
+	if( expected_data != NULL )
+	{
+		read_count = libmodi_handle_read_buffer_at_offset(
+		              handle,
+		              read_buffer,
+		              expected_data_size,
+		              0,
+		              error );
+
+		if( read_count == -1 )
+		{
+			goto on_error;
+		}
+	}
+	/* A read that succeeds must return the expected data
+	 */
+	if( ( media_size != (size64_t) expected_data_size )
+	 || ( read_count != (ssize_t) expected_data_size )
+	 || ( ( expected_data != NULL )
+	  &&  ( memory_compare(
+	         read_buffer,
+	         expected_data,
+	         expected_data_size ) != 0 ) ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: unexpected data.",
+		 function );
+
+		return( 0 );
+	}
+	if( libmodi_handle_seek_offset(
+	     handle,
+	     0,
+	     SEEK_END,
+	     error ) == -1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_seek_offset(
+	     handle,
+	     0,
+	     SEEK_CUR,
+	     error ) == -1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_get_offset(
+	     handle,
+	     &offset,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_set_maximum_number_of_open_handles(
+	     handle,
+	     4,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_signal_abort(
+	     handle,
+	     error ) != 1 )
+	{
+		goto on_error;
+	}
+	if( libmodi_handle_close(
+	     handle,
+	     error ) != 0 )
+	{
+		goto on_error;
+	}
+	return( 1 );
+
+on_error:
+	return( -1 );
+}
+
+/* Creates a band data file IO pool with 3 bands, of which the second one is missing
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_handle_create_band_pool(
+     libbfio_pool_t **file_io_pool,
+     uint8_t *data,
+     libcerror_error_t **error )
+{
+	libbfio_handle_t *file_io_handle = NULL;
+	int band_index                   = 0;
+
+	if( libbfio_pool_initialize(
+	     file_io_pool,
+	     3,
+	     LIBBFIO_POOL_UNLIMITED_NUMBER_OF_OPEN_HANDLES,
+	     error ) != 1 )
+	{
+		return( -1 );
+	}
+	for( band_index = 0;
+	     band_index < 3;
+	     band_index += 2 )
+	{
+		if( modi_test_open_file_io_handle(
+		     &file_io_handle,
+		     &( data[ band_index * 1024 ] ),
+		     ( band_index == 0 ) ? 1024 : 512,
+		     error ) != 1 )
+		{
+			return( -1 );
+		}
+		if( libbfio_pool_set_handle(
+		     *file_io_pool,
+		     band_index,
+		     file_io_handle,
+		     LIBBFIO_OPEN_READ,
+		     error ) != 1 )
+		{
+			libbfio_handle_free(
+			 &file_io_handle,
+			 NULL );
+
+			return( -1 );
+		}
+		file_io_handle = NULL;
+	}
+	return( 1 );
+}
+
+/* Tests libmodi_handle with failing memory and read/write lock functions
+ * The calls of the hooked functions fail one at a time for the different image types
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_function_failures(
+     void )
+{
+	/* zlib/DEFLATE compressed 512-byte buffer of 0x41 ('A')
+	 */
+	uint8_t zlib_sector[ 14 ] = {
+		0x78, 0x9c, 0x73, 0x74, 0x1c, 0x05, 0x23, 0x19, 0x00, 0x00, 0x4a, 0x9e, 0x82, 0x01 };
+
+	const char *info_plist =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict>"
+		"<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>"
+		"<key>band-size</key><integer>1024</integer>"
+		"<key>diskimage-bundle-type</key><string>com.apple.diskimage.sparsebundle</string>"
+		"<key>size</key><integer>2560</integer>"
+		"</dict></plist>\n";
+
+	uint8_t band_data[ 2560 ];
+	uint8_t raw_data[ 1024 ];
+	uint8_t sparse_image_data[ 5120 ];
+	uint8_t sparse_image_media[ 2048 ];
+	uint8_t udif_media[ 1536 ];
+	uint8_t udif_image_data[ 4096 ];
+	uint8_t udif_raw_image_data[ 2048 ];
+	uint8_t data_fork[ 526 ];
+	uint8_t mish_table[ 204 + 4 * 40 ];
+
+	uint8_t *image_data[ 5 ];
+	const uint8_t *media_data[ 5 ];
+	size_t image_data_size[ 5 ];
+	size_t media_data_size[ 5 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libbfio_pool_t *file_io_pool     = NULL;
+	libcerror_error_t *error         = NULL;
+	libmodi_handle_t *handle         = NULL;
+	size_t byte_index                = 0;
+	int hook_index                   = 0;
+	int image_index                  = 0;
+	int number_of_hooks              = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Initialize test
+	 */
+	for( byte_index = 0;
+	     byte_index < 2560;
+	     byte_index++ )
+	{
+		band_data[ byte_index ] = (uint8_t) ( ( byte_index * 7 + 1 ) & 0xff );
+	}
+	/* The second band of the sparse bundle is missing and reads as 0-byte values
+	 */
+	if( memory_set(
+	     &( band_data[ 1024 ] ),
+	     0,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+	for( byte_index = 0;
+	     byte_index < 1024;
+	     byte_index++ )
+	{
+		raw_data[ byte_index ] = (uint8_t) ( ( byte_index * 3 + 5 ) & 0xff );
+	}
+	/* Sparse image with 2 bands of 2 sectors, of which the second one is not stored
+	 */
+	if( ( memory_set(
+	       sparse_image_data,
+	       0,
+	       sizeof( sparse_image_data ) ) == NULL )
+	 || ( memory_set(
+	       sparse_image_media,
+	       0,
+	       sizeof( sparse_image_media ) ) == NULL )
+	 || ( memory_copy(
+	       sparse_image_data,
+	       "sprs",
+	       4 ) == NULL )
+	 || ( memory_copy(
+	       &( sparse_image_data[ 4096 ] ),
+	       raw_data,
+	       1024 ) == NULL )
+	 || ( memory_copy(
+	       sparse_image_media,
+	       raw_data,
+	       1024 ) == NULL ) )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_big_endian(
+	 &( sparse_image_data[ 8 ] ),
+	 2 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( sparse_image_data[ 16 ] ),
+	 4 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( sparse_image_data[ 64 ] ),
+	 1 );
+
+	/* UDIF image with a raw, a zlib compressed and a sparse block
+	 */
+	if( ( memory_copy(
+	       data_fork,
+	       raw_data,
+	       512 ) == NULL )
+	 || ( memory_copy(
+	       &( data_fork[ 512 ] ),
+	       zlib_sector,
+	       14 ) == NULL )
+	 || ( memory_copy(
+	       udif_media,
+	       raw_data,
+	       512 ) == NULL )
+	 || ( memory_set(
+	       &( udif_media[ 512 ] ),
+	       0x41,
+	       512 ) == NULL )
+	 || ( memory_set(
+	       &( udif_media[ 1024 ] ),
+	       0,
+	       512 ) == NULL )
+	 || ( memory_set(
+	       mish_table,
+	       0,
+	       sizeof( mish_table ) ) == NULL )
+	 || ( memory_copy(
+	       mish_table,
+	       "mish",
+	       4 ) == NULL ) )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_big_endian(
+	 &( mish_table[ 4 ] ),
+	 1 );
+	byte_stream_copy_from_uint64_big_endian(
+	 &( mish_table[ 16 ] ),
+	 (uint64_t) 3 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( mish_table[ 200 ] ),
+	 4 );
+
+	modi_test_handle_write_udif_entry(
+	 &( mish_table[ 204 ] ),
+	 0x00000001UL,
+	 0,
+	 1,
+	 0,
+	 512 );
+
+	modi_test_handle_write_udif_entry(
+	 &( mish_table[ 204 + 40 ] ),
+	 0x80000005UL,
+	 1,
+	 1,
+	 512,
+	 14 );
+
+	modi_test_handle_write_udif_entry(
+	 &( mish_table[ 204 + 2 * 40 ] ),
+	 0x00000002UL,
+	 2,
+	 1,
+	 0,
+	 0 );
+
+	modi_test_handle_write_udif_entry(
+	 &( mish_table[ 204 + 3 * 40 ] ),
+	 0xffffffffUL,
+	 3,
+	 0,
+	 0,
+	 0 );
+
+	image_data[ 0 ]      = raw_data;
+	image_data_size[ 0 ] = sizeof( raw_data );
+	media_data[ 0 ]      = raw_data;
+	media_data_size[ 0 ] = sizeof( raw_data );
+
+	image_data[ 1 ]      = sparse_image_data;
+	image_data_size[ 1 ] = sizeof( sparse_image_data );
+	media_data[ 1 ]      = sparse_image_media;
+	media_data_size[ 1 ] = sizeof( sparse_image_media );
+
+	/* UDIF image without XML plist, which is only opened and not read
+	 */
+	image_data[ 2 ]      = udif_raw_image_data;
+	image_data_size[ 2 ] = modi_test_handle_build_udif_image(
+	                        udif_raw_image_data,
+	                        raw_data,
+	                        sizeof( raw_data ),
+	                        NULL,
+	                        0 );
+	media_data[ 2 ]      = NULL;
+	media_data_size[ 2 ] = sizeof( raw_data );
+
+	image_data[ 3 ]      = udif_image_data;
+	image_data_size[ 3 ] = modi_test_handle_build_udif_image(
+	                        udif_image_data,
+	                        data_fork,
+	                        sizeof( data_fork ),
+	                        mish_table,
+	                        sizeof( mish_table ) );
+	media_data[ 3 ]      = udif_media;
+	media_data_size[ 3 ] = sizeof( udif_media );
+
+	image_data[ 4 ]      = (uint8_t *) info_plist;
+	image_data_size[ 4 ] = narrow_string_length(
+	                        info_plist );
+	media_data[ 4 ]      = band_data;
+	media_data_size[ 4 ] = sizeof( band_data );
+
+	/* The functions fail from the creation of the handle onwards for the raw, sparse and
+	 * UDIF image without XML plist (0 to 2) and once the image is open for the UDIF image
+	 * with XML plist and the sparse bundle (3 and 4), which also use the last hooks
+	 */
+	for( image_index = 0;
+	     image_index < 5;
+	     image_index++ )
+	{
+		number_of_hooks = ( image_index < 3 ) ? 7 : MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+
+		for( hook_index = 0;
+		     hook_index < number_of_hooks;
+		     hook_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 2000;
+			     test_number++ )
+			{
+				/* The raw and UDIF images are passed unopened, so that the handle
+				 * opens and closes the file IO handle itself
+				 */
+				if( ( image_index == 0 )
+				 || ( image_index == 3 ) )
+				{
+					result = libbfio_memory_range_initialize(
+					          &file_io_handle,
+					          &error );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+
+					result = libbfio_memory_range_set(
+					          file_io_handle,
+					          image_data[ image_index ],
+					          image_data_size[ image_index ],
+					          &error );
+				}
+				else
+				{
+					result = modi_test_open_file_io_handle(
+					          &file_io_handle,
+					          image_data[ image_index ],
+					          image_data_size[ image_index ],
+					          &error );
+				}
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				if( image_index == 4 )
+				{
+					result = modi_test_handle_create_band_pool(
+					          &file_io_pool,
+					          band_data,
+					          &error );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				if( image_index < 3 )
+				{
+					modi_test_handle_set_attempts_before_fail(
+					 hook_index,
+					 test_number );
+				}
+				result = libmodi_handle_initialize(
+				          &handle,
+				          &error );
+
+				if( result == 1 )
+				{
+					result = modi_test_handle_open_read_close(
+					          handle,
+					          file_io_handle,
+					          file_io_pool,
+					          media_data[ image_index ],
+					          media_data_size[ image_index ],
+					          ( image_index < 3 ) ? -1 : hook_index,
+					          test_number,
+					          &error );
+				}
+				if( modi_test_handle_has_failed(
+				     hook_index ) == 0 )
+				{
+					modi_test_handle_set_attempts_before_fail(
+					 hook_index,
+					 -1 );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				/* The failure is either reported or has no effect on the data
+				 */
+				MODI_TEST_ASSERT_NOT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+
+				if( result == -1 )
+				{
+					MODI_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+				}
+				if( error != NULL )
+				{
+					libcerror_error_free(
+					 &error );
+				}
+				if( handle != NULL )
+				{
+					result = libmodi_handle_free(
+					          &handle,
+					          &error );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				if( file_io_pool != NULL )
+				{
+					result = libbfio_pool_free(
+					          &file_io_pool,
+					          &error );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				result = libbfio_handle_free(
+				          &file_io_handle,
+				          &error );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				MODI_TEST_ASSERT_IS_NULL(
+				 "error",
+				 error );
+
+				/* Stop when the number of calls of the hooked function is exceeded
+				 */
+				if( modi_test_handle_has_failed(
+				     hook_index ) == 0 )
+				{
+					break;
+				}
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		modi_test_handle_set_attempts_before_fail(
+		 hook_index,
+		 -1 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests libmodi_handle_free of an open handle and opening an image with an unreadable XML plist
+ * with failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_function_failures_free(
+     void )
+{
+	uint8_t image_data[ 1024 ];
+	uint8_t udif_image_data[ 2048 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libmodi_handle_t *handle         = NULL;
+	size_t image_size                = 0;
+	int hook_index                   = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     image_data,
+	     0,
+	     sizeof( image_data ) ) == NULL )
+	{
+		goto on_error;
+	}
+	/* An UDIF image with an XML plist that is stored beyond the end of the image
+	 */
+	image_size = modi_test_handle_build_udif_image(
+	              udif_image_data,
+	              image_data,
+	              sizeof( image_data ),
+	              NULL,
+	              0 );
+
+	byte_stream_copy_from_uint64_big_endian(
+	 &( udif_image_data[ sizeof( image_data ) + 216 ] ),
+	 (uint64_t) 4096 );
+	byte_stream_copy_from_uint64_big_endian(
+	 &( udif_image_data[ sizeof( image_data ) + 224 ] ),
+	 (uint64_t) 64 );
+
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			result = modi_test_open_file_io_handle(
+			          &file_io_handle,
+			          udif_image_data,
+			          image_size,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libmodi_handle_initialize(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			modi_test_handle_set_attempts_before_fail(
+			 hook_index,
+			 test_number );
+
+			result = libmodi_handle_open_file_io_handle(
+			          handle,
+			          file_io_handle,
+			          LIBMODI_OPEN_READ,
+			          &error );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				modi_test_handle_set_attempts_before_fail(
+				 hook_index,
+				 -1 );
+			}
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			result = libmodi_handle_free(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libbfio_handle_free(
+			          &file_io_handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				break;
+			}
+		}
+	}
+	/* Free a handle that is still open with the read/write lock functions failing
+	 */
+	for( hook_index = 4;
+	     hook_index < 7;
+	     hook_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			result = modi_test_open_file_io_handle(
+			          &file_io_handle,
+			          image_data,
+			          sizeof( image_data ),
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libmodi_handle_initialize(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libmodi_handle_open_file_io_handle(
+			          handle,
+			          file_io_handle,
+			          LIBMODI_OPEN_READ,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			modi_test_handle_set_attempts_before_fail(
+			 hook_index,
+			 test_number );
+
+			result = libmodi_handle_free(
+			          &handle,
+			          &error );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				modi_test_handle_set_attempts_before_fail(
+				 hook_index,
+				 -1 );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			MODI_TEST_ASSERT_IS_NULL(
+			 "handle",
+			 handle );
+
+			if( result != 1 )
+			{
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libbfio_handle_free(
+			          &file_io_handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				break;
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		modi_test_handle_set_attempts_before_fail(
+		 hook_index,
+		 -1 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests libmodi_handle_read_buffer, libmodi_handle_set_band_data_files_path and opening
+ * a directory without Info.plist with failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_function_failures_other(
+     void )
+{
+	uint8_t data[ 1024 ];
+	uint8_t read_buffer[ 16 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libmodi_handle_t *handle         = NULL;
+	ssize_t read_count               = 0;
+	int call_index                   = 0;
+	int hook_index                   = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+#if defined( HAVE_UNISTD_H )
+	char temp_directory[ 32 ]        = "tmp_modi_empty_XXXXXX";
+	int has_directory                = 0;
+#endif
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     data,
+	     0,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+#if defined( HAVE_UNISTD_H )
+	if( mkdtemp(
+	     temp_directory ) == NULL )
+	{
+		goto on_error;
+	}
+	has_directory = 1;
+#endif
+
+	/* Call 0 is read buffer, 1 is set band data files path and 2 is open of a directory
+	 */
+	for( call_index = 0;
+	     call_index < 3;
+	     call_index++ )
+	{
+#if !defined( HAVE_UNISTD_H )
+		if( call_index == 2 )
+		{
+			continue;
+		}
+#endif
+		for( hook_index = 0;
+		     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+		     hook_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 100;
+			     test_number++ )
+			{
+				result = modi_test_open_file_io_handle(
+				          &file_io_handle,
+				          data,
+				          1024,
+				          &error );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				result = libmodi_handle_initialize(
+				          &handle,
+				          &error );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				if( call_index == 0 )
+				{
+					result = libmodi_handle_open_file_io_handle(
+					          handle,
+					          file_io_handle,
+					          LIBMODI_OPEN_READ,
+					          &error );
+
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+				}
+				/* The band data files path is only stored for sparse bundle images
+				 */
+				if( call_index == 1 )
+				{
+					( (libmodi_internal_handle_t *) handle )->io_handle->image_type = LIBMODI_IMAGE_TYPE_SPARSE_BUNDLE;
+				}
+				modi_test_handle_set_attempts_before_fail(
+				 hook_index,
+				 test_number );
+
+				if( call_index == 0 )
+				{
+					read_count = libmodi_handle_read_buffer(
+					              handle,
+					              read_buffer,
+					              16,
+					              &error );
+
+					result = ( read_count == 16 ) ? 1 : -1;
+				}
+				else if( call_index == 1 )
+				{
+					result = libmodi_handle_set_band_data_files_path(
+					          handle,
+					          "bands",
+					          5,
+					          &error );
+				}
+#if defined( HAVE_UNISTD_H )
+				else
+				{
+					result = libmodi_handle_open(
+					          handle,
+					          temp_directory,
+					          LIBMODI_OPEN_READ,
+					          &error );
+				}
+#endif
+				if( modi_test_handle_has_failed(
+				     hook_index ) == 0 )
+				{
+					modi_test_handle_set_attempts_before_fail(
+					 hook_index,
+					 -1 );
+
+					/* A directory without Info.plist cannot be opened
+					 */
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 ( ( call_index == 2 ) ? -1 : 1 ) );
+
+					/* The bands sub directory is added to the path
+					 */
+					if( call_index == 1 )
+					{
+						MODI_TEST_ASSERT_IS_NOT_NULL(
+						 "bands_directory_path",
+						 ( (libmodi_internal_handle_t *) handle )->bands_directory_path );
+					}
+				}
+				if( result != 1 )
+				{
+					MODI_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+				}
+				if( error != NULL )
+				{
+					libcerror_error_free(
+					 &error );
+				}
+				result = libmodi_handle_free(
+				          &handle,
+				          &error );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				result = libbfio_handle_free(
+				          &file_io_handle,
+				          &error );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				if( modi_test_handle_has_failed(
+				     hook_index ) == 0 )
+				{
+					break;
+				}
+			}
+		}
+	}
+#if defined( HAVE_UNISTD_H )
+	rmdir(
+	 temp_directory );
+#endif
+	return( 1 );
+
+on_error:
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		modi_test_handle_set_attempts_before_fail(
+		 hook_index,
+		 -1 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+#if defined( HAVE_UNISTD_H )
+	if( has_directory != 0 )
+	{
+		rmdir(
+		 temp_directory );
+	}
+#endif
+	return( 0 );
+}
+
+#if defined( HAVE_UNISTD_H ) && defined( HAVE_SYS_STAT_H ) && !defined( WINAPI )
+
+/* Tests opening files and band data files by path with failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_handle_function_failures_path(
+     void )
+{
+	/* The hooks used for opening a file by path: malloc, memset and read lock
+	 */
+	int open_hooks[ 3 ] = { 0, 2, 5 };
+
+	const char *info_plist =
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict>"
+		"<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>"
+		"<key>band-size</key><integer>1024</integer>"
+		"<key>diskimage-bundle-type</key><string>com.apple.diskimage.sparsebundle</string>"
+		"<key>size</key><integer>2048</integer>"
+		"</dict></plist>\n";
+
+	char temp_directory[ 32 ] = "tmp_modi_failures_XXXXXX";
+	char band0_path[ 64 ];
+	char band1_path[ 64 ];
+	char bands_path[ 64 ];
+	char plist_path[ 64 ];
+	uint8_t band_data[ 2048 ];
+	uint8_t read_buffer[ 2048 ];
+	modi_test_failing_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle          = NULL;
+	libbfio_handle_t *replaced_file_io_handle = NULL;
+	libcerror_error_t *error                  = NULL;
+	libmodi_handle_t *handle                  = NULL;
+	size_t byte_index                         = 0;
+	ssize_t read_count                        = 0;
+	int has_directory                         = 0;
+	int hook_index                            = 0;
+	int open_hook_index                       = 0;
+	int result                                = 0;
+	int test_number                           = 0;
+
+	/* Initialize test
+	 */
+	for( byte_index = 0;
+	     byte_index < 2048;
+	     byte_index++ )
+	{
+		band_data[ byte_index ] = (uint8_t) ( ( byte_index * 7 + 1 ) & 0xff );
+	}
+	if( mkdtemp(
+	     temp_directory ) == NULL )
+	{
+		goto on_error;
+	}
+	has_directory = 1;
+
+	narrow_string_snprintf(
+	 bands_path,
+	 sizeof( bands_path ),
+	 "%s/bands",
+	 temp_directory );
+	narrow_string_snprintf(
+	 plist_path,
+	 sizeof( plist_path ),
+	 "%s/Info.plist",
+	 temp_directory );
+	narrow_string_snprintf(
+	 band0_path,
+	 sizeof( band0_path ),
+	 "%s/bands/0",
+	 temp_directory );
+	narrow_string_snprintf(
+	 band1_path,
+	 sizeof( band1_path ),
+	 "%s/bands/1",
+	 temp_directory );
+
+	result = mkdir(
+	          bands_path,
+	          0700 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = modi_test_write_file(
+	          plist_path,
+	          (uint8_t *) info_plist,
+	          narrow_string_length(
+	           info_plist ) );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = modi_test_write_file(
+	          band0_path,
+	          band_data,
+	          1024 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = modi_test_write_file(
+	          band1_path,
+	          &( band_data[ 1024 ] ),
+	          1024 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Close a sparse bundle of which the band data file IO pool (0 and 2) or the file IO
+	 * handle (1) that the library created fails to close or be freed
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		io_handle.failing_function = 0;
+		io_handle.offset           = 0;
+		io_handle.size             = 1024;
+		io_handle.is_open          = 1;
+
+		result = libmodi_handle_initialize(
+		          &handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_open(
+		          handle,
+		          temp_directory,
+		          LIBMODI_OPEN_READ,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_open_band_data_files(
+		          handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = modi_test_failing_file_io_handle_initialize(
+		          &file_io_handle,
+		          &io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( test_number != 1 )
+		{
+			result = libbfio_pool_remove_handle(
+			          ( (libmodi_internal_handle_t *) handle )->band_data_file_io_pool,
+			          0,
+			          &replaced_file_io_handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libbfio_pool_set_handle(
+			          ( (libmodi_internal_handle_t *) handle )->band_data_file_io_pool,
+			          0,
+			          file_io_handle,
+			          LIBBFIO_OPEN_READ,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			io_handle.failing_function = ( test_number == 0 ) ? MODI_TEST_FAILING_FUNCTION_CLOSE : MODI_TEST_FAILING_FUNCTION_FREE;
+		}
+		else
+		{
+			replaced_file_io_handle = ( (libmodi_internal_handle_t *) handle )->file_io_handle;
+
+			( (libmodi_internal_handle_t *) handle )->file_io_handle = file_io_handle;
+
+			io_handle.failing_function = MODI_TEST_FAILING_FUNCTION_FREE;
+		}
+		file_io_handle = NULL;
+
+		result = libmodi_handle_close(
+		          handle,
+		          &error );
+
+		io_handle.failing_function = 0;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libbfio_handle_free(
+		          &replaced_file_io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_handle_free(
+		          &handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Open a raw image by path
+	 */
+	for( open_hook_index = 0;
+	     open_hook_index < 3;
+	     open_hook_index++ )
+	{
+		hook_index = open_hooks[ open_hook_index ];
+
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			result = libmodi_handle_initialize(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			modi_test_handle_set_attempts_before_fail(
+			 hook_index,
+			 test_number );
+
+			result = libmodi_handle_open(
+			          handle,
+			          band0_path,
+			          LIBMODI_OPEN_READ,
+			          &error );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				modi_test_handle_set_attempts_before_fail(
+				 hook_index,
+				 -1 );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			if( result != 1 )
+			{
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libmodi_handle_free(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				break;
+			}
+		}
+	}
+	/* Open the band data files of a sparse bundle
+	 */
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			result = libmodi_handle_initialize(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libmodi_handle_open(
+			          handle,
+			          temp_directory,
+			          LIBMODI_OPEN_READ,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			modi_test_handle_set_attempts_before_fail(
+			 hook_index,
+			 test_number );
+
+			read_count = -1;
+
+			result = libmodi_handle_open_band_data_files(
+			          handle,
+			          &error );
+
+			if( result == 1 )
+			{
+				read_count = libmodi_handle_read_buffer_at_offset(
+				              handle,
+				              read_buffer,
+				              2048,
+				              0,
+				              &error );
+
+				if( read_count == 2048 )
+				{
+					result = libmodi_handle_close(
+					          handle,
+					          &error );
+
+					result = ( result == 0 ) ? 1 : -1;
+				}
+				else
+				{
+					result = -1;
+				}
+			}
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				modi_test_handle_set_attempts_before_fail(
+				 hook_index,
+				 -1 );
+
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			if( read_count == 2048 )
+			{
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 memory_compare(
+				  read_buffer,
+				  band_data,
+				  2048 ),
+				 0 );
+			}
+			if( result != 1 )
+			{
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libmodi_handle_free(
+			          &handle,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( modi_test_handle_has_failed(
+			     hook_index ) == 0 )
+			{
+				break;
+			}
+		}
+	}
+	unlink(
+	 band1_path );
+	unlink(
+	 band0_path );
+	unlink(
+	 plist_path );
+	rmdir(
+	 bands_path );
+	rmdir(
+	 temp_directory );
+
+	return( 1 );
+
+on_error:
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_HANDLE_NUMBER_OF_HOOKS;
+	     hook_index++ )
+	{
+		modi_test_handle_set_attempts_before_fail(
+		 hook_index,
+		 -1 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libmodi_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( replaced_file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &replaced_file_io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( has_directory != 0 )
+	{
+		unlink(
+		 band1_path );
+		unlink(
+		 band0_path );
+		unlink(
+		 plist_path );
+		rmdir(
+		 bands_path );
+		rmdir(
+		 temp_directory );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_UNISTD_H ) && defined( HAVE_SYS_STAT_H ) && !defined( WINAPI ) */
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
+
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+
 /* Tests the libmodi_internal_handle_set_bands_directory_path function
  * Returns 1 if successful or 0 if not
  */
@@ -7778,6 +10350,14 @@ int main(
 	 NULL );
 #endif
 
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H )
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_initialize",
+	 modi_test_handle_initialize_i18n_failure );
+
+#endif
+
 	MODI_TEST_RUN(
 	 "libmodi_handle_initialize",
 	 modi_test_handle_initialize );
@@ -7802,6 +10382,30 @@ int main(
 	 "libmodi_handle_synthetic_udif",
 	 modi_test_handle_synthetic_udif );
 
+#if defined( HAVE_MODI_TEST_MEMORY ) && defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_function_failures",
+	 modi_test_handle_function_failures );
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_function_failures_free",
+	 modi_test_handle_function_failures_free );
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_function_failures_other",
+	 modi_test_handle_function_failures_other );
+
+#if defined( HAVE_UNISTD_H ) && defined( HAVE_SYS_STAT_H ) && !defined( WINAPI )
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_function_failures_path",
+	 modi_test_handle_function_failures_path );
+
+#endif
+
+#endif
+
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
 
 	MODI_TEST_RUN(
@@ -7823,6 +10427,18 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_internal_handle_open_read_errors",
 	 modi_test_internal_handle_open_read_errors );
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_unexpected_internal_values",
+	 modi_test_handle_unexpected_internal_values );
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_failing_file_io_handle",
+	 modi_test_handle_failing_file_io_handle );
+
+	MODI_TEST_RUN(
+	 "libmodi_handle_close",
+	 modi_test_handle_close_data_handle_failure );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 

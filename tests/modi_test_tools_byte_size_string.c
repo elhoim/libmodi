@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "modi_test_function_hooks.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_macros.h"
 #include "modi_test_unused.h"
@@ -247,6 +248,34 @@ int modi_test_tools_byte_size_string_create(
 	 "error",
 	 error );
 
+	/* Test a remainder of more than 9 tenths, 2047 bytes is 1.999 KiB
+	 */
+	result = byte_size_string_create(
+	          byte_size_string,
+	          32,
+	          (uint64_t) 2047,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* The decimal point depends on the locale
+	 */
+	result = (int) ( ( byte_size_string[ 0 ] == (system_character_t) '1' )
+	              && ( byte_size_string[ 2 ] == (system_character_t) '9' ) );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
 	return( 1 );
 
 on_error:
@@ -394,6 +423,119 @@ on_error:
 	return( 0 );
 }
 
+#if defined( MODI_TEST_FUNCTION_HOOKS )
+
+/* Tests the byte_size_string functions with failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_tools_byte_size_string_function_failures(
+     void )
+{
+	system_character_t byte_size_string[ 16 ];
+
+	libcerror_error_t *error = NULL;
+	uint64_t size            = 0;
+	int result               = 0;
+
+	modi_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	if( modi_test_localeconv_attempts_before_fail != -1 )
+	{
+		modi_test_localeconv_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	modi_test_snprintf_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	if( modi_test_snprintf_attempts_before_fail != -1 )
+	{
+		modi_test_snprintf_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	modi_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_convert(
+	          _SYSTEM_STRING( "1.5 MiB" ),
+	          7,
+	          &size,
+	          &error );
+
+	if( modi_test_localeconv_attempts_before_fail != -1 )
+	{
+		modi_test_localeconv_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -416,6 +558,12 @@ int main(
 	MODI_TEST_RUN(
 	 "byte_size_string_convert",
 	 modi_test_tools_byte_size_string_convert );
+
+#if defined( MODI_TEST_FUNCTION_HOOKS )
+	MODI_TEST_RUN(
+	 "byte_size_string_function_failures",
+	 modi_test_tools_byte_size_string_function_failures );
+#endif
 
 	return( EXIT_SUCCESS );
 

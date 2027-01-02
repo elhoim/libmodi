@@ -62,8 +62,11 @@ check_PROGRAMS = \
 	modi_test_tools_byte_size_string \
 	modi_test_tools_getopt \
 	modi_test_tools_info_handle \
+	modi_test_tools_modiinfo \
+	modi_test_tools_modimount \
 	modi_test_tools_mount_file_entry \
 	modi_test_tools_mount_file_system \
+	modi_test_tools_mount_fuse \
 	modi_test_tools_mount_handle \
 	modi_test_tools_output \
 	modi_test_tools_signal \
@@ -83,6 +86,8 @@ modi_test_bands_data_handle_SOURCES = \
 	modi_test_unused.h
 
 modi_test_bands_data_handle_LDADD = \
+	@LIBFDATA_LIBADD@ \
+	@LIBFCACHE_LIBADD@ \
 	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
 	@LIBCFILE_LIBADD@ \
@@ -117,6 +122,8 @@ modi_test_block_chunks_data_handle_SOURCES = \
 	modi_test_unused.h
 
 modi_test_block_chunks_data_handle_LDADD = \
+	@LIBFDATA_LIBADD@ \
+	@LIBFCACHE_LIBADD@ \
 	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
 	@LIBCFILE_LIBADD@ \
@@ -133,6 +140,7 @@ modi_test_compression_SOURCES = \
 	modi_test_libcerror.h \
 	modi_test_libmodi.h \
 	modi_test_macros.h \
+	modi_test_memory.c modi_test_memory.h \
 	modi_test_unused.h
 
 modi_test_compression_LDADD = \
@@ -201,6 +209,7 @@ modi_test_error_LDADD = \
 	../libmodi/libmodi.la
 
 modi_test_handle_SOURCES = \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_functions.c modi_test_functions.h \
 	modi_test_getopt.c modi_test_getopt.h \
 	modi_test_handle.c \
@@ -217,6 +226,7 @@ modi_test_handle_SOURCES = \
 	modi_test_unused.h
 
 modi_test_handle_LDADD = \
+	@LIBFCACHE_LIBADD@ \
 	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
 	@LIBCFILE_LIBADD@ \
@@ -312,6 +322,7 @@ modi_test_sparse_image_header_LDADD = \
 	@LIBCERROR_LIBADD@
 
 modi_test_support_SOURCES = \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_functions.c modi_test_functions.h \
 	modi_test_getopt.c modi_test_getopt.h \
 	modi_test_libbfio.h \
@@ -344,6 +355,7 @@ modi_test_system_string_SOURCES = \
 	modi_test_libcerror.h \
 	modi_test_libmodi.h \
 	modi_test_macros.h \
+	modi_test_memory.c modi_test_memory.h \
 	modi_test_system_string.c \
 	modi_test_unused.h
 
@@ -353,6 +365,7 @@ modi_test_system_string_LDADD = \
 
 modi_test_tools_byte_size_string_SOURCES = \
 	../moditools/byte_size_string.c ../moditools/byte_size_string.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_libcerror.h \
 	modi_test_macros.h \
 	modi_test_tools_byte_size_string.c \
@@ -377,6 +390,7 @@ modi_test_tools_getopt_LDADD = \
 modi_test_tools_info_handle_SOURCES = \
 	../moditools/byte_size_string.c ../moditools/byte_size_string.h \
 	../moditools/info_handle.c ../moditools/info_handle.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_libcerror.h \
 	modi_test_libmodi.h \
 	modi_test_macros.h \
@@ -389,9 +403,89 @@ modi_test_tools_info_handle_LDADD = \
 	../libmodi/libmodi.la \
 	@LIBCERROR_LIBADD@
 
+modi_test_tools_modiinfo_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=modiinfo_main \
+	-Dwmain=modiinfo_main
+
+modi_test_tools_modiinfo_SOURCES = \
+	../moditools/modiinfo.c \
+	../moditools/byte_size_string.c ../moditools/byte_size_string.h \
+	../moditools/info_handle.c ../moditools/info_handle.h \
+	../moditools/moditools_getopt.c ../moditools/moditools_getopt.h \
+	../moditools/moditools_output.c ../moditools/moditools_output.h \
+	../moditools/moditools_signal.c ../moditools/moditools_signal.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
+	modi_test_functions.c modi_test_functions.h \
+	modi_test_libbfio.h \
+	modi_test_libcerror.h \
+	modi_test_libmodi.h \
+	modi_test_macros.h \
+	modi_test_memory.c modi_test_memory.h \
+	modi_test_tools_modiinfo.c \
+	modi_test_unused.h
+
+modi_test_tools_modiinfo_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libmodi/libmodi.la \
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@ \
+	@PTHREAD_LIBADD@
+
+modi_test_tools_modimount_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	@LIBFUSE_CPPFLAGS@ \
+	-Dmain=modimount_main \
+	-Dwmain=modimount_main
+
+modi_test_tools_modimount_SOURCES = \
+	../moditools/modimount.c \
+	../moditools/moditools_getopt.c ../moditools/moditools_getopt.h \
+	../moditools/moditools_output.c ../moditools/moditools_output.h \
+	../moditools/moditools_signal.c ../moditools/moditools_signal.h \
+	../moditools/mount_dokan.c ../moditools/mount_dokan.h \
+	../moditools/mount_file_entry.c ../moditools/mount_file_entry.h \
+	../moditools/mount_file_system.c ../moditools/mount_file_system.h \
+	../moditools/mount_fuse.c ../moditools/mount_fuse.h \
+	../moditools/mount_handle.c ../moditools/mount_handle.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
+	modi_test_functions.c modi_test_functions.h \
+	modi_test_libbfio.h \
+	modi_test_libcerror.h \
+	modi_test_libmodi.h \
+	modi_test_macros.h \
+	modi_test_memory.c modi_test_memory.h \
+	modi_test_tools_modimount.c \
+	modi_test_unused.h
+
+modi_test_tools_modimount_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libmodi/libmodi.la \
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@ \
+	@PTHREAD_LIBADD@
+
 modi_test_tools_mount_file_entry_SOURCES = \
 	../moditools/mount_file_entry.c ../moditools/mount_file_entry.h \
 	../moditools/mount_file_system.c ../moditools/mount_file_system.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_functions.c modi_test_functions.h \
 	modi_test_libbfio.h \
 	modi_test_libcerror.h \
@@ -415,6 +509,7 @@ modi_test_tools_mount_file_entry_LDADD = \
 
 modi_test_tools_mount_file_system_SOURCES = \
 	../moditools/mount_file_system.c ../moditools/mount_file_system.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_libcerror.h \
 	modi_test_libmodi.h \
 	modi_test_macros.h \
@@ -427,17 +522,28 @@ modi_test_tools_mount_file_system_LDADD = \
 	../libmodi/libmodi.la \
 	@LIBCERROR_LIBADD@
 
-modi_test_tools_mount_handle_SOURCES = \
+modi_test_tools_mount_fuse_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	@LIBFUSE_CPPFLAGS@
+
+modi_test_tools_mount_fuse_SOURCES = \
 	../moditools/mount_file_entry.c ../moditools/mount_file_entry.h \
 	../moditools/mount_file_system.c ../moditools/mount_file_system.h \
+	../moditools/mount_fuse.c ../moditools/mount_fuse.h \
 	../moditools/mount_handle.c ../moditools/mount_handle.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
+	modi_test_functions.c modi_test_functions.h \
+	modi_test_libbfio.h \
 	modi_test_libcerror.h \
+	modi_test_libmodi.h \
 	modi_test_macros.h \
 	modi_test_memory.c modi_test_memory.h \
-	modi_test_tools_mount_handle.c \
+	modi_test_tools_mount_fuse.c \
 	modi_test_unused.h
 
-modi_test_tools_mount_handle_LDADD = \
+modi_test_tools_mount_fuse_LDADD = \
+	@LIBCFILE_LIBADD@ \
+	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
 	@LIBCSPLIT_LIBADD@ \
 	@LIBUNA_LIBADD@ \
@@ -446,8 +552,34 @@ modi_test_tools_mount_handle_LDADD = \
 	../libmodi/libmodi.la \
 	@LIBCERROR_LIBADD@
 
+modi_test_tools_mount_handle_SOURCES = \
+	../moditools/mount_file_entry.c ../moditools/mount_file_entry.h \
+	../moditools/mount_file_system.c ../moditools/mount_file_system.h \
+	../moditools/mount_handle.c ../moditools/mount_handle.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
+	modi_test_functions.c modi_test_functions.h \
+	modi_test_libbfio.h \
+	modi_test_libcerror.h \
+	modi_test_macros.h \
+	modi_test_memory.c modi_test_memory.h \
+	modi_test_tools_mount_handle.c \
+	modi_test_unused.h
+
+modi_test_tools_mount_handle_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libmodi/libmodi.la \
+	@LIBCERROR_LIBADD@
+
 modi_test_tools_output_SOURCES = \
 	../moditools/moditools_output.c ../moditools/moditools_output.h \
+	modi_test_function_hooks.c modi_test_function_hooks.h \
 	modi_test_libcerror.h \
 	modi_test_macros.h \
 	modi_test_tools_output.c \
@@ -479,6 +611,7 @@ modi_test_udif_block_table_SOURCES = \
 	modi_test_udif_block_table.c
 
 modi_test_udif_block_table_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libmodi/libmodi.la \
 	@LIBCERROR_LIBADD@
 
@@ -527,6 +660,8 @@ modi_test_udif_xml_plist_SOURCES = \
 	modi_test_udif_xml_plist.c
 
 modi_test_udif_xml_plist_LDADD = \
+	../libmodi/libmodi.la \
+	@LIBFPLIST_LIBADD@ \
 	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
 	@LIBCFILE_LIBADD@ \
@@ -535,7 +670,6 @@ modi_test_udif_xml_plist_LDADD = \
 	@LIBCNOTIFY_LIBADD@ \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
-	../libmodi/libmodi.la \
 	@LIBCERROR_LIBADD@
 
 AUTOM4TE = autom4te

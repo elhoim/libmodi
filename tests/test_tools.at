@@ -281,7 +281,7 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_byte_size_string tools_getopt tools_info_handle tools_modiinfo tools_modimount tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal])
 
 RUN_TEST_MODITOOL_AND_COMPARE_STDOUT(
   [modiinfo],
@@ -365,6 +365,27 @@ TEST_FILE=`ath_fn_resolve_test_file "$abs_srcdir/data/modimount_missing_source"`
 AT_CHECK(
   [ath_fn_run_moditools_binary modimount "${TEST_FILE}" "mnt" > /dev/null 2> /dev/null],
   [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([modiinfo with raw image])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+printf '%1024s' '' > image.raw
+
+AT_CHECK(
+  [ath_fn_run_moditools_binary modiinfo image.raw > output.log],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [grep 'Media size.*1024 bytes' output.log],
+  [0],
   [ignore],
   [ignore])
 

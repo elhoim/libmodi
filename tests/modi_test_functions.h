@@ -58,6 +58,65 @@ int modi_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
 
+/* The values of a file IO handle of which the functions can fail
+ */
+typedef struct modi_test_failing_io_handle modi_test_failing_io_handle_t;
+
+struct modi_test_failing_io_handle
+{
+	/* The function that fails, 0 if none
+	 */
+	int failing_function;
+
+	/* The current offset
+	 */
+	off64_t offset;
+
+	/* The size of the data
+	 */
+	size64_t size;
+
+	/* Value to indicate the file IO handle is open
+	 */
+	int is_open;
+};
+
+#define MODI_TEST_FAILING_FUNCTION_IS_OPEN	1
+#define MODI_TEST_FAILING_FUNCTION_OPEN		2
+#define MODI_TEST_FAILING_FUNCTION_GET_SIZE	3
+#define MODI_TEST_FAILING_FUNCTION_READ		4
+#define MODI_TEST_FAILING_FUNCTION_CLOSE	5
+#define MODI_TEST_FAILING_FUNCTION_SHORT_READ	6
+#define MODI_TEST_FAILING_FUNCTION_FREE		7
+
+int modi_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     modi_test_failing_io_handle_t *io_handle,
+     libcerror_error_t **error );
+
+#if !defined( WINAPI )
+
+int modi_test_redirect_output(
+     const char *path,
+     int saved_descriptors[ 2 ] );
+
+int modi_test_restore_output(
+     int saved_descriptors[ 2 ],
+     const char *path,
+     char *buffer,
+     size_t buffer_size );
+
+int modi_test_output_contains(
+     const char *output,
+     const char *string );
+
+int modi_test_write_file(
+     const char *path,
+     const uint8_t *data,
+     size_t data_size );
+
+#endif /* !defined( WINAPI ) */
+
 #if defined( __cplusplus )
 }
 #endif

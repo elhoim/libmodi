@@ -37,8 +37,13 @@
 #include "modi_test_memory.h"
 #include "modi_test_unused.h"
 
+#include "../libmodi/libmodi_libcdata.h"
 #include "../libmodi/libmodi_udif_block_table.h"
 #include "../libmodi/libmodi_udif_xml_plist.h"
+
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+#include "../libmodi/libmodi_libfplist.h"
+#endif
 
 uint8_t modi_test_udif_xml_plist_data1[ 8034 ] = {
 	0x3c, 0x3f, 0x78, 0x6d, 0x6c, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x3d, 0x22, 0x31,
@@ -558,7 +563,7 @@ int modi_test_udif_xml_plist_initialize(
 	int result                               = 0;
 
 #if defined( HAVE_MODI_TEST_MEMORY )
-	int number_of_malloc_fail_tests          = 1;
+	int number_of_malloc_fail_tests          = 2;
 	int number_of_memset_fail_tests          = 1;
 	int test_number                          = 0;
 #endif
@@ -815,6 +820,484 @@ on_error:
 	{
 		libcerror_error_free(
 		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libmodi_udif_xml_plist_read_blkx_array_property function with a blkx array
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_udif_xml_plist_read_blkx_array_property_values(
+     void )
+{
+	/* The Data values of the array entries are: a value that is not data,
+	 * empty data and data that does not contain a block table
+	 */
+	const char *unsupported_xml_plists[ 3 ] = {
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict><key>blkx</key><array><dict><key>Data</key><integer>1</integer></dict></array></dict></plist>\n",
+
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict><key>blkx</key><array><dict><key>Data</key><data></data></dict></array></dict></plist>\n",
+
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict><key>blkx</key><array><dict><key>Data</key><data>AAAA</data></dict></array></dict></plist>\n" };
+
+	libcerror_error_t *error                 = NULL;
+	libfplist_property_list_t *property_list = NULL;
+	libfplist_property_t *array_property     = NULL;
+	libfplist_property_t *resource_property  = NULL;
+	libfplist_property_t *root_property      = NULL;
+	libmodi_udif_xml_plist_t *udif_xml_plist = NULL;
+	int number_of_block_tables               = 0;
+	int plist_index                          = 0;
+	int result                               = 0;
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	int *attempts_before_fail[ 2 ] = {
+		&modi_test_malloc_attempts_before_fail,
+		&modi_test_memcpy_attempts_before_fail };
+
+	/* With optimization the compiler can remove the check of the return value of memcpy
+	 */
+#if defined( __OPTIMIZE__ )
+	int number_of_hooks                      = 1;
+#else
+	int number_of_hooks                      = 2;
+#endif
+	int has_failed                           = 0;
+	int hook_index                           = 0;
+	int test_number                          = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libfplist_property_list_initialize(
+	          &property_list,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_list_copy_from_byte_stream(
+	          property_list,
+	          modi_test_udif_xml_plist_data1,
+	          8034,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_list_get_root_property(
+	          property_list,
+	          &root_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_get_sub_property_by_utf8_name(
+	          root_property,
+	          (uint8_t *) "resource-fork",
+	          13,
+	          &resource_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_get_sub_property_by_utf8_name(
+	          resource_property,
+	          (uint8_t *) "blkx",
+	          4,
+	          &array_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libmodi_udif_xml_plist_initialize(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libmodi_udif_xml_plist_read_blkx_array_property(
+	          udif_xml_plist,
+	          array_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libmodi_udif_xml_plist_get_number_of_block_tables(
+	          udif_xml_plist,
+	          &number_of_block_tables,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "number_of_block_tables",
+	 number_of_block_tables,
+	 8 );
+
+	result = libmodi_udif_xml_plist_free(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	/* Test libmodi_udif_xml_plist_read_blkx_array_property with malloc and, without
+	 * optimization, with memcpy failing
+	 */
+	for( hook_index = 0;
+	     hook_index < number_of_hooks;
+	     hook_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			result = libmodi_udif_xml_plist_initialize(
+			          &udif_xml_plist,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*( attempts_before_fail[ hook_index ] ) = test_number;
+
+			result = libmodi_udif_xml_plist_read_blkx_array_property(
+			          udif_xml_plist,
+			          array_property,
+			          &error );
+
+			has_failed = (int) ( *( attempts_before_fail[ hook_index ] ) == -1 );
+
+			*( attempts_before_fail[ hook_index ] ) = -1;
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 ( ( has_failed != 0 ) ? -1 : 1 ) );
+
+			if( has_failed != 0 )
+			{
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libmodi_udif_xml_plist_free(
+			          &udif_xml_plist,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			if( has_failed == 0 )
+			{
+				break;
+			}
+		}
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "has_failed",
+		 has_failed,
+		 0 );
+	}
+	/* Test libmodi_udif_xml_plist_read_blkx_array_property with the block tables array
+	 * failing to grow
+	 */
+	result = libmodi_udif_xml_plist_initialize(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_resize(
+	          udif_xml_plist->block_tables_array,
+	          16,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_realloc_attempts_before_fail = 0;
+
+	result = libmodi_udif_xml_plist_read_blkx_array_property(
+	          udif_xml_plist,
+	          array_property,
+	          &error );
+
+	modi_test_realloc_attempts_before_fail = -1;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_udif_xml_plist_free(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
+	result = libfplist_property_free(
+	          &array_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_free(
+	          &resource_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_free(
+	          &root_property,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfplist_property_list_free(
+	          &property_list,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases: unsupported array entries
+	 */
+	for( plist_index = 0;
+	     plist_index < 3;
+	     plist_index++ )
+	{
+		result = libfplist_property_list_initialize(
+		          &property_list,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_list_copy_from_byte_stream(
+		          property_list,
+		          (uint8_t *) unsupported_xml_plists[ plist_index ],
+		          narrow_string_length(
+		           unsupported_xml_plists[ plist_index ] ),
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_list_get_root_property(
+		          property_list,
+		          &root_property,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_get_sub_property_by_utf8_name(
+		          root_property,
+		          (uint8_t *) "blkx",
+		          4,
+		          &array_property,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_udif_xml_plist_initialize(
+		          &udif_xml_plist,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_udif_xml_plist_read_blkx_array_property(
+		          udif_xml_plist,
+		          array_property,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libmodi_udif_xml_plist_get_number_of_block_tables(
+		          udif_xml_plist,
+		          &number_of_block_tables,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "number_of_block_tables",
+		 number_of_block_tables,
+		 0 );
+
+		result = libmodi_udif_xml_plist_free(
+		          &udif_xml_plist,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_free(
+		          &array_property,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_free(
+		          &root_property,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfplist_property_list_free(
+		          &property_list,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( udif_xml_plist != NULL )
+	{
+		libmodi_udif_xml_plist_free(
+		 &udif_xml_plist,
+		 NULL );
+	}
+	if( array_property != NULL )
+	{
+		libfplist_property_free(
+		 &array_property,
+		 NULL );
+	}
+	if( resource_property != NULL )
+	{
+		libfplist_property_free(
+		 &resource_property,
+		 NULL );
+	}
+	if( root_property != NULL )
+	{
+		libfplist_property_free(
+		 &root_property,
+		 NULL );
+	}
+	if( property_list != NULL )
+	{
+		libfplist_property_list_free(
+		 &property_list,
+		 NULL );
 	}
 	return( 0 );
 }
@@ -1387,6 +1870,59 @@ int modi_test_udif_xml_plist_read_file_io_handle(
 	 "error",
 	 error );
 
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	/* Test libmodi_udif_xml_plist_read_file_io_handle with malloc of the data failing
+	 */
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          modi_test_udif_xml_plist_data1,
+	          8034,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_malloc_attempts_before_fail = 0;
+
+	result = libmodi_udif_xml_plist_read_file_io_handle(
+	          udif_xml_plist,
+	          file_io_handle,
+	          0,
+	          8034,
+	          &error );
+
+	if( modi_test_malloc_attempts_before_fail != -1 )
+	{
+		modi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
 	/* Clean up
 	 */
 	result = libmodi_udif_xml_plist_free(
@@ -1595,6 +2131,81 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+/* Tests the libmodi_udif_xml_plist_read_data function with malloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_udif_xml_plist_read_data_malloc_failure(
+     void )
+{
+	libcerror_error_t *error                 = NULL;
+	libmodi_udif_xml_plist_t *udif_xml_plist = NULL;
+	int result                               = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_udif_xml_plist_initialize(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_malloc_attempts_before_fail = 0;
+
+	result = libmodi_udif_xml_plist_read_data(
+	          udif_xml_plist,
+	          modi_test_udif_xml_plist_data1,
+	          8034,
+	          &error );
+
+	modi_test_malloc_attempts_before_fail = -1;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_udif_xml_plist_free(
+	          &udif_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	modi_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( udif_xml_plist != NULL )
+	{
+		libmodi_udif_xml_plist_free(
+		 &udif_xml_plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -1635,12 +2246,24 @@ int main(
 	 modi_test_udif_xml_plist_read_blkx_array_property );
 
 	MODI_TEST_RUN(
+	 "libmodi_udif_xml_plist_read_blkx_array_property",
+	 modi_test_udif_xml_plist_read_blkx_array_property_values );
+
+	MODI_TEST_RUN(
 	 "libmodi_udif_xml_plist_read_blkx_array_entry_property",
 	 modi_test_udif_xml_plist_read_blkx_array_entry_property );
 
 	MODI_TEST_RUN(
 	 "libmodi_udif_xml_plist_read_data",
 	 modi_test_udif_xml_plist_read_data );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	MODI_TEST_RUN(
+	 "libmodi_udif_xml_plist_read_data",
+	 modi_test_udif_xml_plist_read_data_malloc_failure );
+
+#endif
 
 	MODI_TEST_RUN(
 	 "libmodi_udif_xml_plist_read_file_io_handle",

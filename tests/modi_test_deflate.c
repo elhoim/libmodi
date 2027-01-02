@@ -32,6 +32,7 @@
 #include "modi_test_libcnotify.h"
 #include "modi_test_libmodi.h"
 #include "modi_test_macros.h"
+#include "modi_test_memory.h"
 #include "modi_test_unused.h"
 
 #include "../libmodi/libmodi_bit_stream.h"
@@ -691,6 +692,59 @@ uint8_t modi_test_deflate_uncompressed_data[ 7640 ] = {
 
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
 
+uint8_t modi_test_deflate_dynamic_block_data[ 260 ] = {
+	0x78, 0xda, 0x1d, 0x90, 0x5b, 0xb2, 0x86, 0x20, 0x0c, 0x83, 0xb7, 0xc2, 0xd6, 0xa2, 0x44, 0x41,
+	0xcb, 0xad, 0xd4, 0x0b, 0xff, 0xea, 0x0f, 0x9e, 0xa7, 0x76, 0x26, 0xdf, 0xa4, 0x69, 0x40, 0x89,
+	0xe5, 0x22, 0x28, 0xc6, 0xfc, 0x4b, 0x15, 0xbe, 0x7b, 0xd4, 0x0d, 0x99, 0xe6, 0x49, 0xdb, 0x9c,
+	0x9b, 0x22, 0x32, 0x3e, 0x20, 0xca, 0xb7, 0x4e, 0x36, 0xe5, 0xfe, 0x44, 0x5a, 0x8a, 0xa6, 0x78,
+	0x6e, 0x56, 0xa9, 0xbc, 0x07, 0xd4, 0x4a, 0x8d, 0x2c, 0x8b, 0xf6, 0xdd, 0x40, 0xfd, 0x38, 0xe7,
+	0xd2, 0x1c, 0x61, 0x1a, 0x0d, 0x0d, 0xa7, 0xb3, 0x32, 0x72, 0x11, 0xbe, 0x8d, 0xcb, 0x75, 0xf3,
+	0x77, 0xd0, 0xbb, 0xbe, 0x38, 0xeb, 0x4d, 0xe4, 0x2c, 0x34, 0x21, 0xe3, 0x50, 0x1d, 0xd3, 0xda,
+	0x1b, 0xdd, 0xe1, 0x57, 0x68, 0xec, 0xaf, 0xf6, 0x6d, 0xde, 0xb5, 0xf6, 0x34, 0x9b, 0x31, 0xaa,
+	0x86, 0xa6, 0x25, 0x20, 0x5d, 0xe8, 0x16, 0xb7, 0x48, 0xf7, 0x8a, 0x1c, 0xd9, 0x62, 0x2d, 0xd6,
+	0xb1, 0x55, 0x48, 0x0e, 0xf0, 0x61, 0x4c, 0xd6, 0xe1, 0x85, 0x23, 0x6c, 0x91, 0x15, 0xd2, 0x57,
+	0x8c, 0x07, 0x21, 0xe6, 0x25, 0x47, 0x45, 0x4a, 0xd3, 0x3a, 0xdf, 0xbd, 0x08, 0x96, 0x9b, 0x49,
+	0x57, 0xd4, 0xeb, 0x28, 0x64, 0x07, 0xa0, 0x64, 0x69, 0x69, 0x47, 0x0a, 0x95, 0xc7, 0xcb, 0x35,
+	0xeb, 0xa1, 0x4e, 0x30, 0xc6, 0xb4, 0xd6, 0x16, 0xfa, 0xc5, 0xf6, 0xe3, 0xf0, 0x3b, 0x97, 0x1d,
+	0xfd, 0x4b, 0xfd, 0x5f, 0x5e, 0xc7, 0x38, 0x39, 0xae, 0xfb, 0xcb, 0xb8, 0x07, 0x0f, 0xd1, 0xc4,
+	0xf7, 0xe5, 0xa6, 0x1e, 0x6b, 0x78, 0xbe, 0x07, 0x8e, 0x7a, 0xb2, 0x9d, 0x08, 0x16, 0x2f, 0x9b,
+	0xe5, 0x95, 0x18, 0xf0, 0xfe, 0xec, 0x78, 0x7e, 0x71, 0x8a, 0xb7, 0xdf, 0xb0, 0xc9, 0xe0, 0x1f,
+	0x98, 0xaa, 0xa4, 0x0d };
+
+uint8_t modi_test_deflate_fixed_block_data[ 70 ] = {
+	0x78, 0x01, 0x33, 0xb0, 0x52, 0xf0, 0x4c, 0x53, 0x08, 0x48, 0x2d, 0x49, 0x2d, 0x52, 0x08, 0xc8,
+	0x2c, 0x00, 0x92, 0x05, 0x99, 0xc9, 0xd9, 0xa9, 0x29, 0x0a, 0x89, 0x0a, 0x05, 0xa9, 0xc9, 0xd9,
+	0x0a, 0xf9, 0x69, 0x60, 0x81, 0x1c, 0xa0, 0x48, 0x41, 0x6a, 0x01, 0x50, 0xbe, 0x58, 0x8f, 0xcb,
+	0x90, 0x0c, 0x3d, 0x46, 0x64, 0xe8, 0x31, 0x26, 0x43, 0x8f, 0x09, 0x19, 0x7a, 0x4c, 0xc9, 0xd0,
+	0x03, 0x00, 0x3a, 0x54, 0x69, 0x8e };
+
+uint8_t modi_test_deflate_stored_block_data[ 75 ] = {
+	0x78, 0x01, 0x01, 0x40, 0x00, 0xbf, 0xff, 0x30, 0x3a, 0x20, 0x49, 0x66, 0x20, 0x50, 0x65, 0x74,
+	0x65, 0x72, 0x20, 0x50, 0x69, 0x70, 0x65, 0x72, 0x20, 0x70, 0x69, 0x63, 0x6b, 0x65, 0x64, 0x20,
+	0x61, 0x20, 0x70, 0x65, 0x63, 0x6b, 0x20, 0x6f, 0x66, 0x20, 0x70, 0x69, 0x63, 0x6b, 0x6c, 0x65,
+	0x64, 0x20, 0x70, 0x65, 0x70, 0x70, 0x65, 0x72, 0x73, 0x2e, 0x0a, 0x31, 0x3a, 0x20, 0x49, 0x66,
+	0x20, 0x50, 0x65, 0x74, 0x65, 0x72, 0x20, 0xac, 0x97, 0x15, 0x10 };
+
+/* The uncompressed data of modi_test_deflate_dynamic_block_data
+ */
+const char modi_test_deflate_dynamic_block_expected_data[] =
+	"aelioueaeltenzmpadsdapfanetdeetf  ueaanaaeltileaaneaemnswietmitrawveplpevyartopi"
+	"eobrsgtaereaem  meaeheetyrhk toynolexqebuvezjed sb tsqllkoetleeiyrryietdte jdcar"
+	"isxrsfeaatqwqtaaeprhqrohamuastifie xlljntipotsafpalnhadhytaa axa eatblcalscaywah"
+	"inbnirammarinvsolabvemrcapujoeesaaareeoqmgamhpejxecnrjr layyalnrqhsueqzeydgebgas"
+	"etleaeltesaykeyuvtaaeghdalrmexxefrdachweaatjpkeqkahtiutetmoihaxztjwziaatvdfaflye";
+
+/* The uncompressed data of modi_test_deflate_fixed_block_data, of which
+ * modi_test_deflate_stored_block_data contains the first 64 bytes
+ */
+const char modi_test_deflate_fixed_block_expected_data[] =
+	"0: If Peter Piper picked a peck of pickled peppers.\n"
+	"1: If Peter Piper picked a peck of pickled peppers.\n"
+	"2: If Peter Piper picked a peck of pickled peppers.\n"
+	"3: If Peter Piper picked a peck of pickled peppers.\n"
+	"4: If Peter Piper picked a peck of pickled peppers.\n"
+	"5: If Peter Piper picked a peck of pickled peppers.\n";
+
 /* Tests the libmodi_deflate_build_dynamic_huffman_trees function
  * Returns 1 if successful or 0 if not
  */
@@ -944,6 +998,9 @@ int modi_test_deflate_build_dynamic_huffman_trees(
 		if( modi_test_memset_attempts_before_fail != -1 )
 		{
 			modi_test_memset_attempts_before_fail = -1;
+
+			libcerror_error_free(
+			 &error );
 		}
 		else
 		{
@@ -1674,10 +1731,18 @@ int modi_test_deflate_calculate_adler32(
 {
 	uint8_t large_buffer[ 6000 ];
 
+	size_t data_sizes[ 9 ]          = { 5552, 514, 5552, 257, 5552, 265, 3557, 3971, 5552 };
+	size_t number_of_ff_values[ 9 ] = { 513, 513, 256, 256, 256, 256, 513, 1, 28 };
+	uint8_t last_values[ 9 ]        = { 245, 245, 240, 240, 240, 240, 245, 8, 123 };
+	uint32_t expected_checksums[ 9 ] = {
+		0x941b0013UL, 0x1e220013UL, 0x08000000UL, 0x08000000UL, 0x08000000UL, 0x08000000UL, 0x000a0013UL, 0x00000108UL, 0x00001c60UL };
+
+	uint8_t *large_data      = NULL;
 	libcerror_error_t *error = NULL;
 	void *memset_result      = NULL;
 	uint32_t checksum        = 0;
 	int result               = 0;
+	int test_index           = 0;
 
 	/* Test regular cases
 	 */
@@ -1788,6 +1853,93 @@ int modi_test_deflate_calculate_adler32(
 	libcerror_error_free(
 	 &error );
 
+	/* Test data where the sums require a second reduction or a final subtraction
+	 * The data consists of number_of_ff_values 0xff values, followed by last_value and 0-byte values
+	 */
+	for( test_index = 0;
+	     test_index < 9;
+	     test_index++ )
+	{
+		large_data = (uint8_t *) memory_allocate(
+		                          data_sizes[ test_index ] );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "large_data",
+		 large_data );
+
+		if( ( memory_set(
+		       large_data,
+		       0,
+		       data_sizes[ test_index ] ) == NULL )
+		 || ( memory_set(
+		       large_data,
+		       0xff,
+		       number_of_ff_values[ test_index ] ) == NULL ) )
+		{
+			goto on_error;
+		}
+		large_data[ number_of_ff_values[ test_index ] ] = last_values[ test_index ];
+
+		result = libmodi_deflate_calculate_adler32(
+		          &checksum,
+		          large_data,
+		          data_sizes[ test_index ],
+		          1,
+		          &error );
+
+		memory_free(
+		 large_data );
+
+		large_data = NULL;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		MODI_TEST_ASSERT_EQUAL_UINT32(
+		 "checksum",
+		 checksum,
+		 expected_checksums[ test_index ] );
+	}
+	/* Test data that requires the modulo operation, 65536 bytes of 0xff
+	 */
+	large_data = (uint8_t *) memory_allocate(
+	                          65536 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "large_data",
+	 large_data );
+
+	if( memory_set(
+	     large_data,
+	     0xff,
+	     65536 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libmodi_deflate_calculate_adler32(
+	          &checksum,
+	          large_data,
+	          65536,
+	          1,
+	          &error );
+
+	memory_free(
+	 large_data );
+
+	large_data = NULL;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_EQUAL_UINT32(
+	 "checksum",
+	 checksum,
+	 (uint32_t) 0x77970ef2UL );
+
 	return( 1 );
 
 on_error:
@@ -1795,6 +1947,11 @@ on_error:
 	{
 		libcerror_error_free(
 		 &error );
+	}
+	if( large_data != NULL )
+	{
+		memory_free(
+		 large_data );
 	}
 	return( 0 );
 }
@@ -3071,6 +3228,456 @@ on_error:
 	return( 0 );
 }
 
+/* With optimization the compiler can remove the check of the return value of
+ * the memcpy and memset functions, therefore only malloc is made to fail
+ */
+#if defined( __OPTIMIZE__ )
+#define MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS	1
+#else
+#define MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS	3
+#endif
+
+/* Decompresses damaged data and compares the result with the expected data
+ * Returns 1 if the expected data was returned, 0 if the damage was detected or -1 if neither
+ */
+int modi_test_deflate_decompress_damaged_data(
+     const uint8_t *damaged_data,
+     size_t damaged_data_size,
+     const char *expected_data,
+     size_t expected_data_size )
+{
+	uint8_t uncompressed_data[ 512 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t uncompressed_data_size = 512;
+	int result                    = 0;
+
+	result = libmodi_deflate_decompress_zlib(
+	          damaged_data,
+	          damaged_data_size,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	if( result == 1 )
+	{
+		if( ( error == NULL )
+		 && ( uncompressed_data_size == expected_data_size )
+		 && ( memory_compare(
+		       uncompressed_data,
+		       expected_data,
+		       expected_data_size ) == 0 ) )
+		{
+			return( 1 );
+		}
+	}
+	else if( ( result == -1 )
+	      && ( error != NULL ) )
+	{
+		libcerror_error_free(
+		 &error );
+
+		return( 0 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( -1 );
+}
+
+/* Tests the libmodi_deflate_decompress_zlib function with cut off and modified data
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_deflate_decompress_zlib_damaged(
+     void )
+{
+	uint8_t uncompressed_data[ 512 ];
+
+	const uint8_t *compressed_data[ 3 ] = {
+		modi_test_deflate_dynamic_block_data,
+		modi_test_deflate_fixed_block_data,
+		modi_test_deflate_stored_block_data };
+
+	size_t compressed_data_sizes[ 3 ] = {
+		260, 70, 75 };
+
+	const char *expected_data[ 3 ] = {
+		modi_test_deflate_dynamic_block_expected_data,
+		modi_test_deflate_fixed_block_expected_data,
+		modi_test_deflate_fixed_block_expected_data };
+
+	size_t expected_data_sizes[ 3 ] = {
+		400, 312, 64 };
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	int *attempts_before_fail[ 3 ] = {
+		&modi_test_malloc_attempts_before_fail,
+		&modi_test_memcpy_attempts_before_fail,
+		&modi_test_memset_attempts_before_fail };
+
+	int has_failed                = 0;
+	int hook_index                = 0;
+	int test_number               = 0;
+#endif
+
+	libcerror_error_t *error      = NULL;
+	uint8_t *damaged_data         = NULL;
+	size_t bit_index              = 0;
+	size_t data_index             = 0;
+	size_t data_size              = 0;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+
+	for( data_index = 0;
+	     data_index < 3;
+	     data_index++ )
+	{
+		/* Test regular cases
+		 */
+		result = modi_test_deflate_decompress_damaged_data(
+		          compressed_data[ data_index ],
+		          compressed_data_sizes[ data_index ],
+		          expected_data[ data_index ],
+		          expected_data_sizes[ data_index ] );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test error cases: uncompressed data buffer too small
+		 */
+		for( data_size = 0;
+		     data_size < expected_data_sizes[ data_index ];
+		     data_size++ )
+		{
+			uncompressed_data_size = data_size;
+
+			result = libmodi_deflate_decompress_zlib(
+			          compressed_data[ data_index ],
+			          compressed_data_sizes[ data_index ],
+			          uncompressed_data,
+			          &uncompressed_data_size,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		/* Test cut off data, which is copied into a buffer of the exact size
+		 * so that reading beyond it can be detected
+		 */
+		for( data_size = 1;
+		     data_size < compressed_data_sizes[ data_index ];
+		     data_size++ )
+		{
+			damaged_data = (uint8_t *) memory_allocate(
+			                            data_size );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "damaged_data",
+			 damaged_data );
+
+			if( memory_copy(
+			     damaged_data,
+			     compressed_data[ data_index ],
+			     data_size ) == NULL )
+			{
+				goto on_error;
+			}
+			result = modi_test_deflate_decompress_damaged_data(
+			          damaged_data,
+			          data_size,
+			          expected_data[ data_index ],
+			          expected_data_sizes[ data_index ] );
+
+			memory_free(
+			 damaged_data );
+
+			damaged_data = NULL;
+
+			/* Data that is only missing its checksum, or part of it, can be decompressed
+			 */
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 (int) ( data_size >= ( compressed_data_sizes[ data_index ] - 4 ) ) );
+		}
+		/* Test every modification of a single bit, bits that are not used can be
+		 * modified without effect
+		 */
+		damaged_data = (uint8_t *) memory_allocate(
+		                            compressed_data_sizes[ data_index ] );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "damaged_data",
+		 damaged_data );
+
+		if( memory_copy(
+		     damaged_data,
+		     compressed_data[ data_index ],
+		     compressed_data_sizes[ data_index ] ) == NULL )
+		{
+			goto on_error;
+		}
+		for( bit_index = 0;
+		     bit_index < ( compressed_data_sizes[ data_index ] * 8 );
+		     bit_index++ )
+		{
+			damaged_data[ bit_index / 8 ] ^= (uint8_t) ( 1 << ( bit_index % 8 ) );
+
+			result = modi_test_deflate_decompress_damaged_data(
+			          damaged_data,
+			          compressed_data_sizes[ data_index ],
+			          expected_data[ data_index ],
+			          expected_data_sizes[ data_index ] );
+
+			damaged_data[ bit_index / 8 ] ^= (uint8_t) ( 1 << ( bit_index % 8 ) );
+
+			/* The modification of bit 489 of the fixed block data causes the checksum to be
+			 * read as compressed data, hence the modification cannot be detected
+			 */
+			if( ( data_index == 1 )
+			 && ( bit_index == 489 ) )
+			{
+				continue;
+			}
+			MODI_TEST_ASSERT_NOT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			/* A modification of the checksum must be detected
+			 */
+			if( ( bit_index / 8 ) >= ( compressed_data_sizes[ data_index ] - 4 ) )
+			{
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+			}
+		}
+		memory_free(
+		 damaged_data );
+
+		damaged_data = NULL;
+	}
+	/* Test error cases: cut off data in the Huffman trees of a larger stream
+	 */
+	for( data_size = 3;
+	     data_size < 256;
+	     data_size++ )
+	{
+		uncompressed_data_size = 512;
+
+		result = libmodi_deflate_decompress(
+		          &( modi_test_deflate_compressed_data[ 2 ] ),
+		          data_size - 2,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases: unsupported sizes
+	 */
+	uncompressed_data_size = (size_t) SSIZE_MAX + 1;
+
+	result = libmodi_deflate_decompress_zlib(
+	          compressed_data[ 0 ],
+	          compressed_data_sizes[ 0 ],
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = (size_t) SSIZE_MAX + 1;
+
+	result = libmodi_deflate_decompress(
+	          compressed_data[ 0 ],
+	          compressed_data_sizes[ 0 ],
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = 512;
+
+	result = libmodi_deflate_decompress(
+	          compressed_data[ 0 ],
+	          0,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	/* Test with the memory functions failing, also for DEFLATE data without the zlib header
+	 */
+	for( data_index = 0;
+	     data_index < 3;
+	     data_index++ )
+	{
+		for( hook_index = 0;
+		     hook_index < MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS;
+		     hook_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 2000;
+			     test_number++ )
+			{
+				uncompressed_data_size = 512;
+
+				*( attempts_before_fail[ hook_index ] ) = test_number;
+
+				result = libmodi_deflate_decompress_zlib(
+				          compressed_data[ data_index ],
+				          compressed_data_sizes[ data_index ],
+				          uncompressed_data,
+				          &uncompressed_data_size,
+				          &error );
+
+				has_failed = (int) ( *( attempts_before_fail[ hook_index ] ) == -1 );
+
+				*( attempts_before_fail[ hook_index ] ) = -1;
+
+				if( has_failed == 0 )
+				{
+					break;
+				}
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		for( hook_index = 0;
+		     hook_index < MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS;
+		     hook_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 2000;
+			     test_number++ )
+			{
+				uncompressed_data_size = 512;
+
+				*( attempts_before_fail[ hook_index ] ) = test_number;
+
+				result = libmodi_deflate_decompress(
+				          &( compressed_data[ data_index ][ 2 ] ),
+				          compressed_data_sizes[ data_index ] - 2,
+				          uncompressed_data,
+				          &uncompressed_data_size,
+				          &error );
+
+				has_failed = (int) ( *( attempts_before_fail[ hook_index ] ) == -1 );
+
+				*( attempts_before_fail[ hook_index ] ) = -1;
+
+				if( has_failed == 0 )
+				{
+					break;
+				}
+				MODI_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( damaged_data != NULL )
+	{
+		memory_free(
+		 damaged_data );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -3133,6 +3740,10 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_deflate_decompress_zlib",
 	 modi_test_deflate_decompress_zlib );
+
+	MODI_TEST_RUN(
+	 "libmodi_deflate_decompress_zlib",
+	 modi_test_deflate_decompress_zlib_damaged );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 

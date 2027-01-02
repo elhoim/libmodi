@@ -652,6 +652,99 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_sparse_bundle_xml_plist_read_data function with unsupported sizes
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_sparse_bundle_xml_plist_read_data_unsupported_sizes(
+     void )
+{
+	/* The band data size or the media size is INT64_MAX + 1
+	 */
+	const char *xml_plists[ 2 ] = {
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict>"
+		"<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>"
+		"<key>band-size</key><integer>9223372036854775808</integer>"
+		"<key>diskimage-bundle-type</key><string>com.apple.diskimage.sparsebundle</string>"
+		"<key>size</key><integer>8388608</integer>"
+		"</dict></plist>\n",
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+		"<plist version=\"1.0\"><dict>"
+		"<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>"
+		"<key>band-size</key><integer>8388608</integer>"
+		"<key>diskimage-bundle-type</key><string>com.apple.diskimage.sparsebundle</string>"
+		"<key>size</key><integer>9223372036854775808</integer>"
+		"</dict></plist>\n" };
+
+	libcerror_error_t *error                                   = NULL;
+	libmodi_sparse_bundle_xml_plist_t *sparse_bundle_xml_plist = NULL;
+	int plist_index                                            = 0;
+	int result                                                 = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_sparse_bundle_xml_plist_initialize(
+	          &sparse_bundle_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	for( plist_index = 0;
+	     plist_index < 2;
+	     plist_index++ )
+	{
+		result = libmodi_sparse_bundle_xml_plist_read_data(
+		          sparse_bundle_xml_plist,
+		          (uint8_t *) xml_plists[ plist_index ],
+		          narrow_string_length(
+		           xml_plists[ plist_index ] ),
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	result = libmodi_sparse_bundle_xml_plist_free(
+	          &sparse_bundle_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sparse_bundle_xml_plist != NULL )
+	{
+		libmodi_sparse_bundle_xml_plist_free(
+		 &sparse_bundle_xml_plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libmodi_sparse_bundle_xml_plist_read_file_io_handle function
  * Returns 1 if successful or 0 if not
  */
@@ -943,6 +1036,59 @@ int modi_test_sparse_bundle_xml_plist_read_file_io_handle(
 	libcerror_error_free(
 	 &error );
 
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	/* Test libmodi_sparse_bundle_xml_plist_read_file_io_handle with malloc of the data failing
+	 */
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          modi_test_sparse_bundle_xml_plist_data1,
+	          494,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_malloc_attempts_before_fail = 0;
+
+	result = libmodi_sparse_bundle_xml_plist_read_file_io_handle(
+	          sparse_bundle_xml_plist,
+	          file_io_handle,
+	          0,
+	          494,
+	          &error );
+
+	if( modi_test_malloc_attempts_before_fail != -1 )
+	{
+		modi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
 	/* Clean up
 	 */
 	result = libmodi_sparse_bundle_xml_plist_free(
@@ -985,6 +1131,81 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+/* Tests the libmodi_sparse_bundle_xml_plist_read_data function with malloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_sparse_bundle_xml_plist_read_data_malloc_failure(
+     void )
+{
+	libcerror_error_t *error                                   = NULL;
+	libmodi_sparse_bundle_xml_plist_t *sparse_bundle_xml_plist = NULL;
+	int result                                                 = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_sparse_bundle_xml_plist_initialize(
+	          &sparse_bundle_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_malloc_attempts_before_fail = 0;
+
+	result = libmodi_sparse_bundle_xml_plist_read_data(
+	          sparse_bundle_xml_plist,
+	          modi_test_sparse_bundle_xml_plist_data1,
+	          494,
+	          &error );
+
+	modi_test_malloc_attempts_before_fail = -1;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_bundle_xml_plist_free(
+	          &sparse_bundle_xml_plist,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	modi_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sparse_bundle_xml_plist != NULL )
+	{
+		libmodi_sparse_bundle_xml_plist_free(
+		 &sparse_bundle_xml_plist,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -1015,6 +1236,18 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_sparse_bundle_xml_plist_read_data",
 	 modi_test_sparse_bundle_xml_plist_read_data );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	MODI_TEST_RUN(
+	 "libmodi_sparse_bundle_xml_plist_read_data",
+	 modi_test_sparse_bundle_xml_plist_read_data_malloc_failure );
+
+#endif
+
+	MODI_TEST_RUN(
+	 "libmodi_sparse_bundle_xml_plist_read_data",
+	 modi_test_sparse_bundle_xml_plist_read_data_unsupported_sizes );
 
 	MODI_TEST_RUN(
 	 "libmodi_sparse_bundle_xml_plist_read_file_io_handle",

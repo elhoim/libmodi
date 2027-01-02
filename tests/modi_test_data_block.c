@@ -22,6 +22,7 @@
 #include <common.h>
 #include <file_stream.h>
 #include <memory.h>
+#include <narrow_string.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -1454,6 +1455,219 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+/* Tests the libmodi_data_block_read_list_element_data function with malloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_data_block_read_list_element_data_malloc_failures(
+     void )
+{
+	/* zlib/DEFLATE compressed "Hello, world!"
+	 */
+	uint8_t compressed_data[ 21 ] = {
+		0x78, 0x9c, 0xf3, 0x48, 0xcd, 0xc9, 0xc9, 0xd7, 0x51, 0x28, 0xcf, 0x2f, 0xca, 0x49, 0x51, 0x04,
+		0x00, 0x20, 0x5e, 0x04, 0x8a };
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libfcache_cache_t *cache         = NULL;
+	libfdata_list_t *list            = NULL;
+	libmodi_data_block_t *data_block = NULL;
+	libmodi_io_handle_t *io_handle   = NULL;
+	int element_index                = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->compression_method = LIBMODI_COMPRESSION_METHOD_DEFLATE;
+
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          compressed_data,
+	          sizeof( compressed_data ),
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 2000;
+	     test_number++ )
+	{
+		result = libfcache_cache_initialize(
+		          &cache,
+		          4,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_initialize(
+		          &list,
+		          (intptr_t *) io_handle,
+		          NULL,
+		          NULL,
+		          (int (*)(intptr_t *, intptr_t *, libfdata_list_element_t *, libfdata_cache_t *, int, off64_t, size64_t, uint32_t, uint8_t, libcerror_error_t **)) &libmodi_data_block_read_list_element_data,
+		          NULL,
+		          LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_append_element_with_mapped_size(
+		          list,
+		          &element_index,
+		          0,
+		          0,
+		          sizeof( compressed_data ),
+		          LIBFDATA_RANGE_FLAG_IS_COMPRESSED,
+		          13,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		modi_test_malloc_attempts_before_fail = test_number;
+
+		result = libfdata_list_get_element_value_by_index(
+		          list,
+		          (intptr_t *) file_io_handle,
+		          (libfdata_cache_t *) cache,
+		          0,
+		          (intptr_t **) &data_block,
+		          0,
+		          &error );
+
+		if( modi_test_malloc_attempts_before_fail != -1 )
+		{
+			modi_test_malloc_attempts_before_fail = -1;
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = memory_compare(
+			          data_block->data,
+			          "Hello, world!",
+			          13 );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			test_number = 2000;
+		}
+		else
+		{
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		data_block = NULL;
+
+		result = libfdata_list_free(
+		          &list,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfcache_cache_free(
+		          &cache,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libmodi_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( list != NULL )
+	{
+		libfdata_list_free(
+		 &list,
+		 NULL );
+	}
+	if( cache != NULL )
+	{
+		libfcache_cache_free(
+		 &cache,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libmodi_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
 /* Tests the libmodi_data_block_read_vector_element_data function
  * Returns 1 if successful or 0 if not
  */
@@ -1998,6 +2212,211 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_data_block_read_list_element_data function with a mapped size of 0 and memset failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_data_block_read_list_element_data_failures(
+     void )
+{
+	char error_string[ 4096 ];
+
+	libcerror_error_t *error         = NULL;
+	libfcache_cache_t *cache         = NULL;
+	libfdata_list_t *list            = NULL;
+	libmodi_data_block_t *data_block = NULL;
+	libmodi_io_handle_t *io_handle   = NULL;
+	size64_t mapped_size             = 0;
+	int element_index                = 0;
+	int has_failed                   = 0;
+	int result                       = 0;
+	int test_index                   = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a mapped size of 0 (test index 0) and a sparse element with every memset
+	 * call failing (test index 1 and higher)
+	 */
+	for( test_index = 0;
+	     test_index < 100;
+	     test_index++ )
+	{
+#if !defined( HAVE_MODI_TEST_MEMORY ) || defined( __OPTIMIZE__ )
+		if( test_index == 1 )
+		{
+			break;
+		}
+#endif
+		mapped_size = ( test_index == 0 ) ? 0 : 512;
+		has_failed  = 1;
+
+		result = libfcache_cache_initialize(
+	          &cache,
+	          4,
+	          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_initialize(
+	          &list,
+	          (intptr_t *) io_handle,
+	          NULL,
+	          NULL,
+	          (int (*)(intptr_t *, intptr_t *, libfdata_list_element_t *, libfdata_cache_t *, int, off64_t, size64_t, uint32_t, uint8_t, libcerror_error_t **)) &libmodi_data_block_read_list_element_data,
+	          NULL,
+	          LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+	          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_append_element_with_mapped_size(
+	          list,
+	          &element_index,
+	          0,
+	          0,
+	          512,
+	          LIBFDATA_RANGE_FLAG_IS_SPARSE,
+	          mapped_size,
+	          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+		if( test_index > 0 )
+		{
+			modi_test_memset_attempts_before_fail = test_index - 1;
+		}
+#endif
+		result = libfdata_list_get_element_value_by_index(
+		          list,
+		          (intptr_t *) 0x12345678UL,
+		          (libfdata_cache_t *) cache,
+		          0,
+		          (intptr_t **) &data_block,
+		          0,
+		          &error );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+		if( test_index > 0 )
+		{
+			has_failed = (int) ( modi_test_memset_attempts_before_fail == -1 );
+		}
+		modi_test_memset_attempts_before_fail = -1;
+#endif
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 ( ( has_failed != 0 ) ? -1 : 1 ) );
+
+		if( has_failed != 0 )
+		{
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			/* A mapped size of 0 is rejected before the data block is created
+			 */
+			if( test_index == 0 )
+			{
+				result = libcerror_error_backtrace_sprint(
+				          error,
+				          error_string,
+				          4096 );
+
+				MODI_TEST_ASSERT_GREATER_THAN_INT(
+				 "result",
+				 result,
+				 0 );
+
+				MODI_TEST_ASSERT_IS_NOT_NULL(
+				 "error_string",
+				 narrow_string_search_string(
+				  error_string,
+				  "invalid block chunk data size value out of bounds",
+				  narrow_string_length(
+				   error_string ) ) );
+			}
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfdata_list_free(
+	          &list,
+	          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfcache_cache_free(
+	          &cache,
+	          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+	}
+	result = libmodi_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( io_handle != NULL )
+	{
+		libmodi_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( list != NULL )
+	{
+		libfdata_list_free(
+		 &list,
+		 NULL );
+	}
+	if( cache != NULL )
+	{
+		libfcache_cache_free(
+		 &cache,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -2036,6 +2455,18 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_data_block_read_list_element_data",
 	 modi_test_data_block_read_list_element_data );
+
+	MODI_TEST_RUN(
+	 "libmodi_data_block_read_list_element_data",
+	 modi_test_data_block_read_list_element_data_failures );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	MODI_TEST_RUN(
+	 "libmodi_data_block_read_list_element_data",
+	 modi_test_data_block_read_list_element_data_malloc_failures );
+
+#endif
 
 	MODI_TEST_RUN(
 	 "libmodi_data_block_read_vector_element_data",

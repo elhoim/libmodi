@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -30,10 +31,17 @@
 #include <stdlib.h>
 #endif
 
+#if !defined( WINAPI )
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
+#include "modi_test_functions.h"
 #include "modi_test_libbfio.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_libclocale.h"
 #include "modi_test_libuna.h"
+#include "modi_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -560,3 +568,367 @@ int modi_test_close_file_io_handle(
 	return( result );
 }
 
+/* Opens the file IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_failing_io_handle_open(
+     modi_test_failing_io_handle_t *io_handle,
+     int access_flags MODI_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( access_flags )
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_OPEN )
+	{
+		return( -1 );
+	}
+	io_handle->is_open = 1;
+
+	return( 1 );
+}
+
+/* Closes the file IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int modi_test_failing_io_handle_close(
+     modi_test_failing_io_handle_t *io_handle,
+     libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	io_handle->is_open = 0;
+
+	if( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_CLOSE )
+	{
+		return( -1 );
+	}
+	return( 0 );
+}
+
+/* Reads from the file IO handle, the data consists of 0-byte values
+ * Returns the number of bytes read or -1 on error
+ */
+ssize_t modi_test_failing_io_handle_read(
+         modi_test_failing_io_handle_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_READ )
+	{
+		return( -1 );
+	}
+
+	if( memory_set(
+	     buffer,
+	     0,
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+	/* Only the read of the 4 byte footer signature returns less data than requested
+	 */
+	if( ( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_SHORT_READ )
+	 && ( size == 4 ) )
+	{
+		size = 2;
+	}
+	io_handle->offset += size;
+
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in the file IO handle
+ * Returns the offset if successful or -1 on error
+ */
+off64_t modi_test_failing_io_handle_seek_offset(
+         modi_test_failing_io_handle_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( whence == SEEK_CUR )
+	{
+		offset += io_handle->offset;
+	}
+	else if( whence == SEEK_END )
+	{
+		offset += io_handle->size;
+	}
+	io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if the file IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+int modi_test_failing_io_handle_is_open(
+     modi_test_failing_io_handle_t *io_handle,
+     libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_IS_OPEN )
+	{
+		return( -1 );
+	}
+	return( io_handle->is_open );
+}
+
+/* Retrieves the size of the file IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_failing_io_handle_get_size(
+     modi_test_failing_io_handle_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( io_handle->failing_function == MODI_TEST_FAILING_FUNCTION_GET_SIZE )
+	{
+		return( -1 );
+	}
+	*size = io_handle->size;
+
+	return( 1 );
+}
+
+/* Frees the file IO handle, which is not allocated
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_failing_io_handle_free(
+     modi_test_failing_io_handle_t **io_handle,
+     libcerror_error_t **error MODI_TEST_ATTRIBUTE_UNUSED )
+{
+	int result = 1;
+
+	MODI_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( *io_handle )->failing_function == MODI_TEST_FAILING_FUNCTION_FREE )
+	{
+		result = -1;
+	}
+	*io_handle = NULL;
+
+	return( result );
+}
+
+/* Creates a file IO handle of which the functions can fail
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     modi_test_failing_io_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	return( libbfio_handle_initialize(
+	         file_io_handle,
+	         (intptr_t *) io_handle,
+	         (int (*)(intptr_t **, libcerror_error_t **)) &modi_test_failing_io_handle_free,
+	         NULL,
+	         (int (*)(intptr_t *, int, libcerror_error_t **)) &modi_test_failing_io_handle_open,
+	         (int (*)(intptr_t *, libcerror_error_t **)) &modi_test_failing_io_handle_close,
+	         (ssize_t (*)(intptr_t *, uint8_t *, size_t, libcerror_error_t **)) &modi_test_failing_io_handle_read,
+	         NULL,
+	         (off64_t (*)(intptr_t *, off64_t, int, libcerror_error_t **)) &modi_test_failing_io_handle_seek_offset,
+	         NULL,
+	         (int (*)(intptr_t *, libcerror_error_t **)) &modi_test_failing_io_handle_is_open,
+	         (int (*)(intptr_t *, size64_t *, libcerror_error_t **)) &modi_test_failing_io_handle_get_size,
+	         LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	         error ) );
+}
+
+#if !defined( WINAPI )
+
+/* Redirects stdout and stderr to a file
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_redirect_output(
+     const char *path,
+     int saved_descriptors[ 2 ] )
+{
+	int file_descriptor = 0;
+
+	fflush(
+	 stdout );
+	fflush(
+	 stderr );
+
+	file_descriptor = open(
+	                   path,
+	                   O_WRONLY | O_CREAT | O_TRUNC,
+	                   0600 );
+
+	if( file_descriptor == -1 )
+	{
+		return( -1 );
+	}
+	saved_descriptors[ 0 ] = dup(
+	                          1 );
+	saved_descriptors[ 1 ] = dup(
+	                          2 );
+
+	if( ( saved_descriptors[ 0 ] == -1 )
+	 || ( saved_descriptors[ 1 ] == -1 )
+	 || ( dup2(
+	       file_descriptor,
+	       1 ) == -1 )
+	 || ( dup2(
+	       file_descriptor,
+	       2 ) == -1 ) )
+	{
+		goto on_error;
+	}
+	close(
+	 file_descriptor );
+
+	return( 1 );
+
+on_error:
+	if( saved_descriptors[ 0 ] != -1 )
+	{
+		dup2(
+		 saved_descriptors[ 0 ],
+		 1 );
+		close(
+		 saved_descriptors[ 0 ] );
+	}
+	if( saved_descriptors[ 1 ] != -1 )
+	{
+		dup2(
+		 saved_descriptors[ 1 ],
+		 2 );
+		close(
+		 saved_descriptors[ 1 ] );
+	}
+	close(
+	 file_descriptor );
+
+	remove(
+	 path );
+
+	return( -1 );
+}
+
+/* Restores stdout and stderr and reads the redirected output into a string buffer
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_restore_output(
+     int saved_descriptors[ 2 ],
+     const char *path,
+     char *buffer,
+     size_t buffer_size )
+{
+	ssize_t read_count  = 0;
+	int file_descriptor = 0;
+	int result          = 1;
+
+	fflush(
+	 stdout );
+	fflush(
+	 stderr );
+
+	if( dup2(
+	     saved_descriptors[ 0 ],
+	     1 ) == -1 )
+	{
+		result = -1;
+	}
+	if( dup2(
+	     saved_descriptors[ 1 ],
+	     2 ) == -1 )
+	{
+		result = -1;
+	}
+	close(
+	 saved_descriptors[ 0 ] );
+	close(
+	 saved_descriptors[ 1 ] );
+
+	/* The file is read without functions that allocate memory, since a memory
+	 * allocation function can still be set to fail
+	 */
+	file_descriptor = open(
+	                   path,
+	                   O_RDONLY );
+
+	if( file_descriptor == -1 )
+	{
+		return( -1 );
+	}
+	read_count = read(
+	              file_descriptor,
+	              buffer,
+	              buffer_size - 1 );
+
+	close(
+	 file_descriptor );
+
+	remove(
+	 path );
+
+	if( read_count < 0 )
+	{
+		return( -1 );
+	}
+	buffer[ read_count ] = 0;
+
+	return( result );
+}
+
+/* Determines if the redirected output contains a string
+ * Returns 1 if the output contains the string or 0 if not
+ */
+int modi_test_output_contains(
+     const char *output,
+     const char *string )
+{
+	return( narrow_string_search_string(
+	         output,
+	         string,
+	         narrow_string_length(
+	          output ) ) != NULL );
+}
+
+/* Writes a file
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_write_file(
+     const char *path,
+     const uint8_t *data,
+     size_t data_size )
+{
+	FILE *file_stream = NULL;
+	int result        = 1;
+
+	file_stream = file_stream_open(
+	               path,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		return( -1 );
+	}
+	if( file_stream_write(
+	     file_stream,
+	     data,
+	     data_size ) != data_size )
+	{
+		result = -1;
+	}
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		result = -1;
+	}
+	return( result );
+}
+
+#endif /* !defined( WINAPI ) */
