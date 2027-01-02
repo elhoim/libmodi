@@ -542,11 +542,12 @@ modi_test_tools_mount_fuse_SOURCES = \
 	modi_test_unused.h
 
 modi_test_tools_mount_fuse_LDADD = \
-	@LIBCFILE_LIBADD@ \
 	@LIBBFIO_LIBADD@ \
 	@LIBCPATH_LIBADD@ \
-	@LIBCSPLIT_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
 	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libmodi/libmodi.la \
