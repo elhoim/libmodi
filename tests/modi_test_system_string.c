@@ -33,6 +33,7 @@
 #include "modi_test_libcerror.h"
 #include "modi_test_libmodi.h"
 #include "modi_test_macros.h"
+#include "modi_test_memory.h"
 #include "modi_test_unused.h"
 
 #include "../libmodi/libmodi_system_string.h"
@@ -983,6 +984,91 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+
+/* Tests the libmodi_system_string copy functions with memcpy failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_system_string_copy_failures(
+     void )
+{
+	char narrow_string[ 16 ];
+	system_character_t system_string[ 16 ];
+
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	modi_test_memcpy_attempts_before_fail = 0;
+
+	result = libmodi_system_string_copy_from_narrow_string(
+	          system_string,
+	          16,
+	          "test",
+	          5,
+	          &error );
+
+	if( modi_test_memcpy_attempts_before_fail != -1 )
+	{
+		modi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	modi_test_memcpy_attempts_before_fail = 0;
+
+	result = libmodi_system_string_copy_to_narrow_string(
+	          _SYSTEM_STRING( "test" ),
+	          5,
+	          narrow_string,
+	          16,
+	          &error );
+
+	if( modi_test_memcpy_attempts_before_fail != -1 )
+	{
+		modi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -1017,6 +1103,12 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_system_string_copy_from_narrow_string",
 	 modi_test_system_string_copy_from_narrow_string );
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	MODI_TEST_RUN(
+	 "libmodi_system_string_copy_from_narrow_string",
+	 modi_test_system_string_copy_failures );
+#endif
 
 #if defined( HAVE_WIDE_CHARACTER_TYPE )
 

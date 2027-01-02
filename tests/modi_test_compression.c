@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "modi_test_memory.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_libmodi.h"
 #include "modi_test_macros.h"
@@ -584,6 +585,215 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_decompress_data function with unsupported sizes and failing memory allocations
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_compression_decompress_data_failures(
+     void )
+{
+	uint8_t uncompressed_data[ 256 ];
+
+#if defined( HAVE_LIBLZMA ) || defined( LIBLZMA_DLL )
+	uint8_t lzma_data[ sizeof( modi_test_compression_lzma_data ) ];
+#endif
+
+	libcerror_error_t *error      = NULL;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	const uint8_t *compressed_data[ 3 ] = {
+		modi_test_compression_bzip2_data,
+		modi_test_compression_deflate_data,
+		modi_test_compression_lzma_data };
+
+	size_t compressed_data_sizes[ 3 ] = {
+		sizeof( modi_test_compression_bzip2_data ),
+		sizeof( modi_test_compression_deflate_data ),
+		sizeof( modi_test_compression_lzma_data ) };
+
+	int compression_methods[ 3 ] = {
+		LIBMODI_COMPRESSION_METHOD_BZIP2,
+		LIBMODI_COMPRESSION_METHOD_DEFLATE,
+		LIBMODI_COMPRESSION_METHOD_LZMA };
+
+#if defined( HAVE_LIBLZMA ) || defined( LIBLZMA_DLL )
+	int number_of_methods         = 3;
+#else
+	int number_of_methods         = 2;
+#endif
+
+	int data_index                = 0;
+	int test_number               = 0;
+#endif
+
+#if ( defined( HAVE_BZLIB ) || defined( BZ_DLL ) ) && ( SIZEOF_SIZE_T > 4 )
+	/* Test error cases: sizes that are too large for bzlib
+	 */
+	uncompressed_data_size = 256;
+
+	result = libmodi_decompress_data(
+	          modi_test_compression_bzip2_data,
+	          (size_t) UINT_MAX + 1,
+	          LIBMODI_COMPRESSION_METHOD_BZIP2,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+	          LIBCERROR_ARGUMENT_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = (size_t) UINT_MAX + 1;
+
+	result = libmodi_decompress_data(
+	          modi_test_compression_bzip2_data,
+	          sizeof( modi_test_compression_bzip2_data ),
+	          LIBMODI_COMPRESSION_METHOD_BZIP2,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+	          LIBCERROR_ARGUMENT_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+#endif
+
+#if defined( HAVE_LIBLZMA ) || defined( LIBLZMA_DLL )
+	/* Test error cases: unsupported LZMA stream signature
+	 */
+	if( memory_copy(
+	     lzma_data,
+	     modi_test_compression_lzma_data,
+	     sizeof( modi_test_compression_lzma_data ) ) == NULL )
+	{
+		goto on_error;
+	}
+	lzma_data[ 0 ]         = 0;
+	uncompressed_data_size = 256;
+
+	result = libmodi_decompress_data(
+	          lzma_data,
+	          sizeof( lzma_data ),
+	          LIBMODI_COMPRESSION_METHOD_LZMA,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	/* Test every malloc call failing, which includes those of the compression libraries
+	 */
+	for( data_index = 0;
+	     data_index < number_of_methods;
+	     data_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 100;
+		     test_number++ )
+		{
+			uncompressed_data_size = 256;
+
+			modi_test_malloc_attempts_before_fail = test_number;
+
+			result = libmodi_decompress_data(
+			          compressed_data[ data_index ],
+			          compressed_data_sizes[ data_index ],
+			          compression_methods[ data_index ],
+			          uncompressed_data,
+			          &uncompressed_data_size,
+			          &error );
+
+			if( modi_test_malloc_attempts_before_fail != -1 )
+			{
+				modi_test_malloc_attempts_before_fail = -1;
+
+				break;
+			}
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		MODI_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -606,6 +816,10 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_decompress_data",
 	 modi_test_compression_decompress_data );
+
+	MODI_TEST_RUN(
+	 "libmodi_decompress_data",
+	 modi_test_compression_decompress_data_failures );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 

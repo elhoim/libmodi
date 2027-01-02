@@ -35,6 +35,7 @@
 
 #include "modi_test_functions.h"
 #include "modi_test_libbfio.h"
+#include "modi_test_function_hooks.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_libmodi.h"
 #include "modi_test_macros.h"
@@ -1427,6 +1428,348 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions with failing functions and unexpected internal values
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_tools_mount_file_entry_unexpected_values(
+     void )
+{
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	system_character_t name[ 32 ];
+#endif
+
+	libcdata_array_t *handles_array    = NULL;
+	libcerror_error_t *error           = NULL;
+	mount_file_entry_t *file_entry     = NULL;
+#if defined( HAVE_MODI_TEST_MEMORY )
+	mount_file_entry_t *parent_entry   = NULL;
+#endif
+	mount_file_entry_t *sub_file_entry = NULL;
+	mount_file_system_t *file_system   = NULL;
+	int number_of_sub_file_entries     = 0;
+	int result                         = 0;
+
+	/* Initialize test
+	 */
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/modi" ),
+	          6,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	modi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "modi1" ),
+	          5,
+	          NULL,
+	          &error );
+
+	if( modi_test_memcpy_attempts_before_fail != -1 )
+	{
+		modi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ ) */
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "modi1" ),
+	          5,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	modi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          name,
+	          32,
+	          &error );
+
+	if( modi_test_memcpy_attempts_before_fail != -1 )
+	{
+		modi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ ) */
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	modi_test_malloc_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_parent_file_entry(
+	          file_entry,
+	          &parent_entry,
+	          &error );
+
+	if( modi_test_malloc_attempts_before_fail != -1 )
+	{
+		modi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "parent_entry",
+	 parent_entry );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
+	/* Test error cases: missing handles array
+	 */
+	handles_array              = file_system->handles_array;
+	file_system->handles_array = NULL;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	file_system->handles_array = handles_array;
+	handles_array              = NULL;
+
+	/* Test error cases: missing handle in the handles array
+	 */
+	result = libcdata_array_resize(
+	          file_system->handles_array,
+	          1,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	modi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	if( modi_test_memcpy_attempts_before_fail != -1 )
+	{
+		modi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ ) */
+
+	/* Test error cases: unsupported number of handles
+	 */
+	result = libcdata_array_resize(
+	          file_system->handles_array,
+	          1000,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handles_array != NULL )
+	{
+		file_system->handles_array = handles_array;
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1453,6 +1796,10 @@ int main(
 	MODI_TEST_RUN(
 	 "mount_file_entry_functions",
 	 modi_test_tools_mount_file_entry_functions );
+
+	MODI_TEST_RUN(
+	 "mount_file_entry_unexpected_values",
+	 modi_test_tools_mount_file_entry_unexpected_values );
 
 	return( EXIT_SUCCESS );
 

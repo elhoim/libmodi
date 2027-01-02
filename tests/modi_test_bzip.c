@@ -108,6 +108,25 @@ uint8_t modi_test_bzip_uncompressed_data2[ 512 ] = {
 
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
 
+uint8_t modi_test_bzip_damaged_data[ 112 ] = {
+	0x42, 0x5a, 0x68, 0x31, 0x31, 0x41, 0x59, 0x26, 0x53, 0x59, 0x58, 0x65, 0x4f, 0x8e, 0x00, 0x00,
+	0x21, 0x5f, 0x80, 0x00, 0x10, 0x40, 0x01, 0x7e, 0x10, 0x00, 0x20, 0x40, 0x00, 0x2f, 0x2c, 0xdc,
+	0x00, 0x20, 0x00, 0x70, 0x50, 0x00, 0x34, 0x0c, 0x99, 0x01, 0x4a, 0xa1, 0x4d, 0x34, 0xda, 0x46,
+	0xca, 0x6c, 0x9a, 0x69, 0x8a, 0xec, 0xb5, 0x5c, 0x2d, 0x56, 0xcb, 0x55, 0x8a, 0xc9, 0x7d, 0x2f,
+	0x6b, 0xf1, 0x69, 0xdf, 0xf7, 0xfb, 0xc6, 0x9a, 0x0b, 0x65, 0xb9, 0x60, 0x5e, 0xd6, 0xab, 0x85,
+	0x8a, 0xe5, 0x60, 0x5c, 0x2e, 0x17, 0x2b, 0x22, 0xc9, 0x72, 0x8e, 0xab, 0x34, 0x66, 0xba, 0x2c,
+	0x4b, 0x31, 0x6e, 0xb0, 0x5f, 0x05, 0xdc, 0x91, 0x4e, 0x14, 0x24, 0x16, 0x19, 0x53, 0xe3, 0x80 };
+
+/* The uncompressed data of modi_test_bzip_damaged_data
+ */
+const char modi_test_bzip_expected_data[] =
+	"0: If Peter Piper picked a peck of pickled peppers.\n"
+	"1: If Peter Piper picked a peck of pickled peppers.\n"
+	"2: If Peter Piper picked a peck of pickled peppers.\n"
+	"3: If Peter Piper picked a peck of pickled peppers.\n"
+	"4: If Peter Piper picked a peck of pickled peppers.\n"
+	"5: If Peter Piper picked a peck of pickled peppers.\n";
+
 /* Tests the libmodi_bzip_initialize_crc32_table function
  * Returns 1 if successful or 0 if not
  */
@@ -1619,10 +1638,13 @@ int modi_test_bzip_read_block_data(
 		0x20, 0x20, 0x20, 0x20, 0x69, 0x69, 0x70, 0x70, 0x20, 0x20, 0x20, 0x20, 0x65, 0x65, 0x65, 0x65,
 		0x65, 0x65, 0x65, 0x65, 0x65, 0x72, 0x27, 0x72, 0x65, 0x65, 0x20, 0x20 };
 
+	libmodi_bit_stream_t saved_bit_stream;
+
 	libmodi_huffman_tree_t *huffman_trees[ 7 ] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 	libcerror_error_t *error                   = NULL;
 	libmodi_bit_stream_t *bit_stream           = NULL;
 	void *memset_result                        = NULL;
+	size_t block_data_limit                    = 0;
 	size_t block_data_size                     = 0;
 	uint64_t signature                         = 0;
 	uint32_t origin_pointer                    = 0;
@@ -1632,6 +1654,7 @@ int modi_test_bzip_read_block_data(
 	uint8_t number_of_trees                    = 0;
 	uint8_t tree_index                         = 0;
 	int result                                 = 0;
+	int test_index                             = 0;
 
 	/* Initialize test
 	 */
@@ -1785,6 +1808,8 @@ int modi_test_bzip_read_block_data(
 	 "error",
 	 error );
 
+	saved_bit_stream = *bit_stream;
+
 	/* Test regular cases
 	 */
 	block_data_size = 128;
@@ -1825,6 +1850,78 @@ int modi_test_bzip_read_block_data(
 	 result,
 	 0 );
 
+	/* Test error cases: block data too small
+	 */
+	for( block_data_limit = 1;
+	     block_data_limit < 108;
+	     block_data_limit++ )
+	{
+		*bit_stream     = saved_bit_stream;
+		block_data_size = block_data_limit;
+
+		result = libmodi_bzip_read_block_data(
+		          bit_stream,
+		          huffman_trees,
+		          number_of_trees,
+		          selectors,
+		          number_of_selectors,
+		          symbol_stack,
+		          number_of_symbols,
+		          block_data,
+		          &block_data_size,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test error cases: selector index and tree index out of bounds
+	 */
+	for( test_index = 0;
+	     test_index < 3;
+	     test_index++ )
+	{
+		*bit_stream     = saved_bit_stream;
+		block_data_size = 128;
+
+		/* The first selector refers to a tree that does not exist
+		 */
+		if( test_index == 2 )
+		{
+			selectors[ 0 ] = 7;
+		}
+		result = libmodi_bzip_read_block_data(
+		          bit_stream,
+		          huffman_trees,
+		          ( test_index == 1 ) ? 0 : number_of_trees,
+		          selectors,
+		          ( test_index == 0 ) ? 0 : number_of_selectors,
+		          symbol_stack,
+		          number_of_symbols,
+		          block_data,
+		          &block_data_size,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
 	/* Test error cases
 	 */
 	result = libmodi_bzip_read_block_data(
@@ -2518,6 +2615,849 @@ on_error:
 	return( 0 );
 }
 
+/* With optimization the compiler can remove the check of the return value of
+ * the memcpy and memset functions, therefore only malloc is made to fail
+ */
+#if defined( __OPTIMIZE__ )
+#define MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS	1
+#else
+#define MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS	3
+#endif
+
+/* Decompresses damaged data and compares the result with the expected data
+ * Returns 1 if the expected data was returned, 0 if the damage was detected or -1 if neither
+ */
+int modi_test_bzip_decompress_damaged_data(
+     const uint8_t *damaged_data,
+     size_t damaged_data_size,
+     const char *expected_data,
+     size_t expected_data_size )
+{
+	uint8_t uncompressed_data[ 512 ];
+
+	libcerror_error_t *error      = NULL;
+	size_t uncompressed_data_size = 512;
+	int result                    = 0;
+
+	result = libmodi_bzip_decompress(
+	          damaged_data,
+	          damaged_data_size,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	if( result == 1 )
+	{
+		if( ( error == NULL )
+		 && ( uncompressed_data_size == expected_data_size )
+		 && ( memory_compare(
+		       uncompressed_data,
+		       expected_data,
+		       expected_data_size ) == 0 ) )
+		{
+			return( 1 );
+		}
+	}
+	else if( ( result == -1 )
+	      && ( error != NULL ) )
+	{
+		libcerror_error_free(
+		 &error );
+
+		return( 0 );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( -1 );
+}
+
+/* Tests the libmodi_bzip_decompress function with cut off and modified data
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_bzip_decompress_damaged(
+     void )
+{
+	uint8_t uncompressed_data[ 512 ];
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	int *attempts_before_fail[ 3 ] = {
+		&modi_test_malloc_attempts_before_fail,
+		&modi_test_memcpy_attempts_before_fail,
+		&modi_test_memset_attempts_before_fail };
+
+	int has_failed                = 0;
+	int hook_index                = 0;
+	int test_number               = 0;
+#endif
+
+	libcerror_error_t *error      = NULL;
+	uint8_t *damaged_data         = NULL;
+	size_t bit_index              = 0;
+	size_t compressed_data_size   = sizeof( modi_test_bzip_damaged_data );
+	size_t data_size              = 0;
+	size_t expected_data_size     = sizeof( modi_test_bzip_expected_data ) - 1;
+	size_t uncompressed_data_size = 0;
+	int result                    = 0;
+
+	/* Test regular cases
+	 */
+	result = modi_test_bzip_decompress_damaged_data(
+	          modi_test_bzip_damaged_data,
+	          compressed_data_size,
+	          modi_test_bzip_expected_data,
+	          expected_data_size );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases: uncompressed data buffer too small
+	 */
+	for( data_size = 0;
+	     data_size < expected_data_size;
+	     data_size++ )
+	{
+		uncompressed_data_size = data_size;
+
+		result = libmodi_bzip_decompress(
+		          modi_test_bzip_damaged_data,
+		          compressed_data_size,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test cut off data, which is copied into a buffer of the exact size
+	 * so that reading beyond it can be detected
+	 */
+	for( data_size = 1;
+	     data_size < compressed_data_size;
+	     data_size++ )
+	{
+		damaged_data = (uint8_t *) memory_allocate(
+		                            data_size );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "damaged_data",
+		 damaged_data );
+
+		if( memory_copy(
+		     damaged_data,
+		     modi_test_bzip_damaged_data,
+		     data_size ) == NULL )
+		{
+			goto on_error;
+		}
+		result = modi_test_bzip_decompress_damaged_data(
+		          damaged_data,
+		          data_size,
+		          modi_test_bzip_expected_data,
+		          expected_data_size );
+
+		memory_free(
+		 damaged_data );
+
+		damaged_data = NULL;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	/* Test every modification of a single bit, bits that are not used can be
+	 * modified without effect
+	 */
+	damaged_data = (uint8_t *) memory_allocate(
+	                            compressed_data_size );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "damaged_data",
+	 damaged_data );
+
+	if( memory_copy(
+	     damaged_data,
+	     modi_test_bzip_damaged_data,
+	     compressed_data_size ) == NULL )
+	{
+		goto on_error;
+	}
+	for( bit_index = 0;
+	     bit_index < ( compressed_data_size * 8 );
+	     bit_index++ )
+	{
+		damaged_data[ bit_index / 8 ] ^= (uint8_t) ( 1 << ( bit_index % 8 ) );
+
+		result = modi_test_bzip_decompress_damaged_data(
+		          damaged_data,
+		          compressed_data_size,
+		          modi_test_bzip_expected_data,
+		          expected_data_size );
+
+		damaged_data[ bit_index / 8 ] ^= (uint8_t) ( 1 << ( bit_index % 8 ) );
+
+		MODI_TEST_ASSERT_NOT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+	}
+	memory_free(
+	 damaged_data );
+
+	damaged_data = NULL;
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	/* Test with the memory functions failing
+	 */
+	for( hook_index = 0;
+	     hook_index < MODI_TEST_NUMBER_OF_FAILING_FUNCTIONS;
+	     hook_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 2000;
+		     test_number++ )
+		{
+			uncompressed_data_size = 512;
+
+			*( attempts_before_fail[ hook_index ] ) = test_number;
+
+			result = libmodi_bzip_decompress(
+			          modi_test_bzip_damaged_data,
+			          compressed_data_size,
+			          uncompressed_data,
+			          &uncompressed_data_size,
+			          &error );
+
+			has_failed = (int) ( *( attempts_before_fail[ hook_index ] ) == -1 );
+
+			*( attempts_before_fail[ hook_index ] ) = -1;
+
+			if( has_failed == 0 )
+			{
+				break;
+			}
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( damaged_data != NULL )
+	{
+		memory_free(
+		 damaged_data );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libmodi_bzip functions with invalid arguments and unsupported values
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_bzip_invalid_values(
+     void )
+{
+	uint8_t data[ 16 ] = {
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+	uint8_t output[ 256 ];
+	size_t permutations[ 16 ];
+
+	libmodi_huffman_tree_t *huffman_trees[ 2 ] = { NULL, NULL };
+	libcerror_error_t *error                   = NULL;
+	libmodi_bit_stream_t *bit_stream           = NULL;
+	size_t block_data_size                     = 16;
+	size_t offset                              = 0;
+	uint32_t checksum                          = 0;
+	uint32_t origin_pointer                    = 0;
+	uint16_t number_of_symbols                 = 0;
+	uint8_t compression_level                  = 0;
+	int result                                 = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_bit_stream_initialize(
+	          &bit_stream,
+	          data,
+	          16,
+	          0,
+	          LIBMODI_BIT_STREAM_STORAGE_TYPE_BYTE_FRONT_TO_BACK,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libmodi_bzip_reverse_burrows_wheeler_transform(
+	          data,
+	          (size_t) SSIZE_MAX + 1,
+	          permutations,
+	          0,
+	          output,
+	          16,
+	          &offset,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_reverse_burrows_wheeler_transform(
+	          data,
+	          16,
+	          NULL,
+	          0,
+	          output,
+	          16,
+	          &offset,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_reverse_burrows_wheeler_transform(
+	          data,
+	          16,
+	          permutations,
+	          0,
+	          output,
+	          (size_t) SSIZE_MAX + 1,
+	          &offset,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_reverse_burrows_wheeler_transform(
+	          data,
+	          16,
+	          permutations,
+	          0,
+	          output,
+	          16,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = (size_t) SSIZE_MAX + 1;
+
+	result = libmodi_bzip_reverse_burrows_wheeler_transform(
+	          data,
+	          16,
+	          permutations,
+	          0,
+	          output,
+	          16,
+	          &offset,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = 0;
+
+	/* Compression level 0 is not supported
+	 */
+	result = libmodi_bzip_read_stream_header(
+	          (uint8_t *) "BZh0",
+	          4,
+	          &offset,
+	          &compression_level,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_signature(
+	          bit_stream,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_header(
+	          bit_stream,
+	          (uint64_t) 0x314159265359UL,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_header(
+	          bit_stream,
+	          (uint64_t) 0x314159265358UL,
+	          &origin_pointer,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_symbol_stack(
+	          bit_stream,
+	          NULL,
+	          &number_of_symbols,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_symbol_stack(
+	          bit_stream,
+	          output,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_selectors(
+	          bit_stream,
+	          NULL,
+	          2,
+	          1,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_huffman_trees(
+	          bit_stream,
+	          NULL,
+	          2,
+	          16,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_data(
+	          bit_stream,
+	          NULL,
+	          2,
+	          data,
+	          1,
+	          output,
+	          16,
+	          data,
+	          &block_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_data(
+	          bit_stream,
+	          huffman_trees,
+	          2,
+	          data,
+	          1,
+	          NULL,
+	          16,
+	          data,
+	          &block_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_data(
+	          bit_stream,
+	          huffman_trees,
+	          2,
+	          data,
+	          1,
+	          output,
+	          16,
+	          NULL,
+	          &block_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_block_data(
+	          bit_stream,
+	          huffman_trees,
+	          2,
+	          data,
+	          1,
+	          output,
+	          16,
+	          data,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	block_data_size = (size_t) SSIZE_MAX + 1;
+
+	result = libmodi_bzip_read_block_data(
+	          bit_stream,
+	          huffman_trees,
+	          2,
+	          data,
+	          1,
+	          output,
+	          16,
+	          data,
+	          &block_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_stream_footer(
+	          bit_stream,
+	          (uint64_t) 0x177245385090UL,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_bzip_read_stream_footer(
+	          bit_stream,
+	          (uint64_t) 0x177245385091UL,
+	          &checksum,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = 1;
+
+	result = libmodi_bzip_read_stream_header(
+	          (uint8_t *) "BZh9",
+	          4,
+	          &offset,
+	          &compression_level,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The compressed data is too small to contain a stream footer
+	 */
+	block_data_size = 16;
+
+	result = libmodi_bzip_decompress(
+	          (uint8_t *) "BZh9\x17rE8P\x90",
+	          10,
+	          output,
+	          &block_data_size,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libmodi_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libmodi_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libmodi_bzip_calculate_crc32 function before the CRC-32 table is initialized
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_bzip_calculate_crc32_first(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	uint32_t checksum        = 0;
+	int result               = 0;
+
+	/* Must be run before the table is initialized by the other tests
+	 * The BZIP2 CRC-32 of "123456789" is 0xfc891918
+	 */
+	result = libmodi_bzip_calculate_crc32(
+	          &checksum,
+	          (uint8_t *) "123456789",
+	          9,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_EQUAL_UINT32(
+	 "checksum",
+	 checksum,
+	 (uint32_t) 0xfc891918UL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -2544,6 +3484,10 @@ int main(
 #endif
 
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+
+	MODI_TEST_RUN(
+	 "libmodi_bzip_calculate_crc32",
+	 modi_test_bzip_calculate_crc32_first );
 
 	MODI_TEST_RUN(
 	 "libmodi_bzip_initialize_crc32_table",
@@ -2596,6 +3540,14 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_bzip_decompress",
 	 modi_test_bzip_decompress );
+
+	MODI_TEST_RUN(
+	 "libmodi_bzip_decompress",
+	 modi_test_bzip_invalid_values );
+
+	MODI_TEST_RUN(
+	 "libmodi_bzip_decompress",
+	 modi_test_bzip_decompress_damaged );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 

@@ -34,6 +34,7 @@
 #include <unistd.h>
 #endif
 
+#include "modi_test_function_hooks.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_libmodi.h"
 #include "modi_test_macros.h"
@@ -297,6 +298,8 @@ int modi_test_tools_info_handle_signal_abort(
 {
 	info_handle_t *info_handle = NULL;
 	libcerror_error_t *error   = NULL;
+	libmodi_handle_t *input    = NULL;
+	FILE *log_stream           = NULL;
 	int result                 = 0;
 
 	/* Initialize test
@@ -351,6 +354,50 @@ int modi_test_tools_info_handle_signal_abort(
 	libcerror_error_free(
 	 &error );
 
+	/* Test error cases: missing input
+	 */
+	log_stream = file_stream_open(
+	              _SYSTEM_STRING( "modi_test_tools_info_handle.log" ),
+	              FILE_STREAM_OPEN_WRITE );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "log_stream",
+	 log_stream );
+
+	input                      = info_handle->input;
+	info_handle->input         = NULL;
+	info_handle->notify_stream = log_stream;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	info_handle->input         = input;
+	info_handle->notify_stream = stdout;
+	input                      = NULL;
+
+	result = file_stream_close(
+	          log_stream );
+
+	log_stream = NULL;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
 	/* Clean up
 	 */
 	result = info_handle_free(
@@ -377,6 +424,15 @@ on_error:
 	{
 		libcerror_error_free(
 		 &error );
+	}
+	if( input != NULL )
+	{
+		info_handle->input = input;
+	}
+	if( log_stream != NULL )
+	{
+		file_stream_close(
+		 log_stream );
 	}
 	if( info_handle != NULL )
 	{
@@ -767,6 +823,247 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the info_handle functions with failing functions and unexpected internal values
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_tools_info_handle_unexpected_values(
+     void )
+{
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H )
+	char buffer[ 1024 ];
+#endif
+
+	FILE *log_stream               = NULL;
+	info_handle_t *info_handle     = NULL;
+	libcerror_error_t *error       = NULL;
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+	libmodi_io_handle_t *io_handle = NULL;
+#endif
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H )
+	size_t read_count              = 0;
+#endif
+	int result                     = 0;
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+	/* Test error cases: missing IO handle
+	 */
+	io_handle = ( (libmodi_internal_handle_t *) info_handle->input )->io_handle;
+
+	( (libmodi_internal_handle_t *) info_handle->input )->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libmodi_internal_handle_t *) info_handle->input )->io_handle = io_handle;
+	io_handle                                                       = NULL;
+
+#endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
+
+	/* The image information is printed to a file
+	 */
+	log_stream = file_stream_open(
+	              _SYSTEM_STRING( "modi_test_tools_info_handle.log" ),
+	              FILE_STREAM_OPEN_WRITE );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "log_stream",
+	 log_stream );
+
+	info_handle->notify_stream = log_stream;
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H )
+	modi_test_pthread_rwlock_rdlock_attempts_before_fail = 0;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	if( modi_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+	{
+		modi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) */
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H )
+	/* The media size is printed without human readable size if that cannot be created.
+	 * The file IO handle is not used to retrieve the media size
+	 */
+	( (libmodi_internal_handle_t *) info_handle->input )->io_handle->media_size = 1536;
+	( (libmodi_internal_handle_t *) info_handle->input )->file_io_handle        = (libbfio_handle_t *) 0x12345678UL;
+
+	modi_test_localeconv_attempts_before_fail = 0;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	modi_test_localeconv_attempts_before_fail = -1;
+
+	( (libmodi_internal_handle_t *) info_handle->input )->file_io_handle = NULL;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H ) */
+
+	info_handle->notify_stream = stdout;
+
+	result = file_stream_close(
+	          log_stream );
+
+	log_stream = NULL;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H )
+	log_stream = file_stream_open(
+	              "modi_test_tools_info_handle.log",
+	              FILE_STREAM_OPEN_READ );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "log_stream",
+	 log_stream );
+
+	read_count = file_stream_read(
+	              log_stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	buffer[ read_count ] = 0;
+
+	file_stream_close(
+	 log_stream );
+
+	log_stream = NULL;
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "buffer",
+	 narrow_string_search_string(
+	  buffer,
+	  "\t1536 bytes\n",
+	  read_count ) );
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H ) */
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H )
+	modi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	if( modi_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+	{
+		modi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 (int) result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) */
+
+	/* Clean up
+	 */
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 (int) result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
+	if( io_handle != NULL )
+	{
+		( (libmodi_internal_handle_t *) info_handle->input )->io_handle = io_handle;
+	}
+#endif
+	if( log_stream != NULL )
+	{
+		info_handle->notify_stream = stdout;
+
+		file_stream_close(
+		 log_stream );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -797,6 +1094,10 @@ int main(
 	MODI_TEST_RUN(
 	 "info_handle_open_close_fprint",
 	 modi_test_tools_info_handle_open_close_fprint );
+
+	MODI_TEST_RUN(
+	 "info_handle_unexpected_values",
+	 modi_test_tools_info_handle_unexpected_values );
 
 	return( EXIT_SUCCESS );
 

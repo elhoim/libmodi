@@ -153,6 +153,19 @@ int modi_test_tools_getopt_get_options_string(
 	 result,
 	 -1 );
 
+	/* No space for the argument indicator of the codepage option
+	 */
+	result = moditools_getopt_get_options_string(
+	          modi_test_tools_getopt_options,
+	          4,
+	          options_string,
+	          1 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
 	return( 1 );
 
 on_error:
@@ -177,6 +190,22 @@ int modi_test_tools_getopt_wrapped_fprint(
 	/* Test error cases
 	 * The function should return without printing anything
 	 */
+	moditools_getopt_wrapped_fprint(
+	 stdout,
+	 0,
+	 0,
+	 "",
+	 "The quick brown fox",
+	 19 );
+
+	moditools_getopt_wrapped_fprint(
+	 stdout,
+	 20,
+	 20,
+	 "",
+	 "The quick brown fox",
+	 19 );
+
 	moditools_getopt_wrapped_fprint(
 	 NULL,
 	 20,
@@ -503,6 +532,143 @@ on_error:
 	return( 0 );
 }
 
+/* Prints the usage information to a file and reads it into a string buffer
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_tools_getopt_usage_fprint_to_buffer(
+     const moditools_option_t *options,
+     int number_of_options,
+     char *buffer,
+     size_t buffer_size )
+{
+	FILE *file_stream = NULL;
+	size_t read_count = 0;
+
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "modi_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		return( -1 );
+	}
+	moditools_getopt_usage_fprint(
+	 file_stream,
+	 "moditest",
+	 "Test description",
+	 options,
+	 number_of_options );
+
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		return( -1 );
+	}
+	file_stream = file_stream_open(
+	               _SYSTEM_STRING( "modi_test_tools_getopt.log" ),
+	               FILE_STREAM_OPEN_READ );
+
+	if( file_stream == NULL )
+	{
+		return( -1 );
+	}
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              buffer_size - 1 );
+
+	buffer[ read_count ] = 0;
+
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}
+
+/* Tests the moditools_getopt_usage_fprint function with options that do not fit on a line
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_tools_getopt_usage_fprint_long_names(
+     void )
+{
+	const moditools_option_t options[ 4 ] =
+	{
+		{ 'a', "a_very_long_argument_name_of_the_first_option", "The first option" },
+		{ 'b', "a_very_long_argument_name_of_the_second_option", "The second option" },
+		{ 'h', NULL, "Print the usage information" },
+		{ 0, "a_very_long_name_of_the_source_argument_that_does_not_fit_on_a_single_line", "The source" }
+	};
+	char buffer[ 1024 ];
+
+	char *search_result = NULL;
+	int result          = 0;
+
+	/* Only the argument of which the name is longer than the usage line
+	 */
+	result = modi_test_tools_getopt_usage_fprint_to_buffer(
+	          &( options[ 3 ] ),
+	          1,
+	          buffer,
+	          sizeof( buffer ) );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The argument is printed on a new line
+	 */
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "Usage: moditest\n",
+	                 narrow_string_length(
+	                  buffer ) );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	result = modi_test_tools_getopt_usage_fprint_to_buffer(
+	          options,
+	          4,
+	          buffer,
+	          sizeof( buffer ) );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Every argument is printed on a new line
+	 */
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "first_option ]\n",
+	                 narrow_string_length(
+	                  buffer ) );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "second_option ]\n",
+	                 narrow_string_length(
+	                  buffer ) );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	return( 1 );
+
+on_error:
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -529,6 +695,10 @@ int main(
 	MODI_TEST_RUN(
 	 "moditools_getopt_usage_fprint",
 	 modi_test_tools_getopt_usage_fprint );
+
+	MODI_TEST_RUN(
+	 "moditools_getopt_usage_fprint",
+	 modi_test_tools_getopt_usage_fprint_long_names );
 
 	return( EXIT_SUCCESS );
 

@@ -22,6 +22,26 @@
 #include <common.h>
 #include <types.h>
 
+#if defined( HAVE_ERRNO_H ) || defined( WINAPI )
+#include <errno.h>
+#endif
+
+#if defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+#include <pthread.h>
+#endif
+
+#if defined( HAVE_DIRENT_H )
+#include <dirent.h>
+#endif
+
+#if defined( HAVE_LIBINTL_H )
+#include <libintl.h>
+#endif
+
+#if defined( HAVE_LOCALE_H )
+#include <locale.h>
+#endif
+
 #if defined( HAVE_SIGNAL_H )
 #include <signal.h>
 #endif
@@ -137,6 +157,415 @@ int fclose(
 	return( modi_test_real_fclose(
 	         stream ) );
 }
+
+#if defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+static int (*modi_test_real_pthread_rwlock_destroy)( pthread_rwlock_t * ) = NULL;
+int modi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+/* Custom pthread_rwlock_destroy for testing function error cases
+ * The real function is called first so that no lock is left behind
+ * Returns 0 on success or an error number on error
+ */
+int pthread_rwlock_destroy(
+     pthread_rwlock_t *read_write_lock )
+{
+	int result = 0;
+
+	if( modi_test_real_pthread_rwlock_destroy == NULL )
+	{
+		modi_test_real_pthread_rwlock_destroy = dlsym(
+		                                        RTLD_NEXT,
+		                                        "pthread_rwlock_destroy" );
+
+		if( modi_test_real_pthread_rwlock_destroy == NULL )
+		{
+			return( EINVAL );
+		}
+	}
+	result = modi_test_real_pthread_rwlock_destroy(
+	          read_write_lock );
+
+	if( modi_test_pthread_rwlock_destroy_attempts_before_fail == 0 )
+	{
+		modi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+		return( EINVAL );
+	}
+	else if( modi_test_pthread_rwlock_destroy_attempts_before_fail > 0 )
+	{
+		modi_test_pthread_rwlock_destroy_attempts_before_fail--;
+	}
+	return( result );
+}
+
+static int (*modi_test_real_pthread_rwlock_rdlock)( pthread_rwlock_t * ) = NULL;
+int modi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+
+/* Custom pthread_rwlock_rdlock for testing function error cases
+ * The real function is called first so that no lock is left behind
+ * Returns 0 on success or an error number on error
+ */
+int pthread_rwlock_rdlock(
+     pthread_rwlock_t *read_write_lock )
+{
+	int result = 0;
+
+	if( modi_test_real_pthread_rwlock_rdlock == NULL )
+	{
+		modi_test_real_pthread_rwlock_rdlock = dlsym(
+		                                       RTLD_NEXT,
+		                                       "pthread_rwlock_rdlock" );
+
+		if( modi_test_real_pthread_rwlock_rdlock == NULL )
+		{
+			return( EINVAL );
+		}
+	}
+	result = modi_test_real_pthread_rwlock_rdlock(
+	          read_write_lock );
+
+	if( modi_test_pthread_rwlock_rdlock_attempts_before_fail == 0 )
+	{
+		modi_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+
+		/* Release the lock that was grabbed by the real function
+		 */
+		if( result == 0 )
+		{
+			pthread_rwlock_unlock(
+			 read_write_lock );
+		}
+		return( EINVAL );
+	}
+	else if( modi_test_pthread_rwlock_rdlock_attempts_before_fail > 0 )
+	{
+		modi_test_pthread_rwlock_rdlock_attempts_before_fail--;
+	}
+	return( result );
+}
+
+static int (*modi_test_real_pthread_rwlock_unlock)( pthread_rwlock_t * ) = NULL;
+int modi_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+/* Custom pthread_rwlock_unlock for testing function error cases
+ * The real function is called first so that no lock is left behind
+ * Returns 0 on success or an error number on error
+ */
+int pthread_rwlock_unlock(
+     pthread_rwlock_t *read_write_lock )
+{
+	int result = 0;
+
+	if( modi_test_real_pthread_rwlock_unlock == NULL )
+	{
+		modi_test_real_pthread_rwlock_unlock = dlsym(
+		                                       RTLD_NEXT,
+		                                       "pthread_rwlock_unlock" );
+
+		if( modi_test_real_pthread_rwlock_unlock == NULL )
+		{
+			return( EINVAL );
+		}
+	}
+	result = modi_test_real_pthread_rwlock_unlock(
+	          read_write_lock );
+
+	if( modi_test_pthread_rwlock_unlock_attempts_before_fail == 0 )
+	{
+		modi_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+		return( EINVAL );
+	}
+	else if( modi_test_pthread_rwlock_unlock_attempts_before_fail > 0 )
+	{
+		modi_test_pthread_rwlock_unlock_attempts_before_fail--;
+	}
+	return( result );
+}
+
+static int (*modi_test_real_pthread_rwlock_wrlock)( pthread_rwlock_t * ) = NULL;
+int modi_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+
+/* Custom pthread_rwlock_wrlock for testing function error cases
+ * The real function is called first so that no lock is left behind
+ * Returns 0 on success or an error number on error
+ */
+int pthread_rwlock_wrlock(
+     pthread_rwlock_t *read_write_lock )
+{
+	int result = 0;
+
+	if( modi_test_real_pthread_rwlock_wrlock == NULL )
+	{
+		modi_test_real_pthread_rwlock_wrlock = dlsym(
+		                                       RTLD_NEXT,
+		                                       "pthread_rwlock_wrlock" );
+
+		if( modi_test_real_pthread_rwlock_wrlock == NULL )
+		{
+			return( EINVAL );
+		}
+	}
+	result = modi_test_real_pthread_rwlock_wrlock(
+	          read_write_lock );
+
+	if( modi_test_pthread_rwlock_wrlock_attempts_before_fail == 0 )
+	{
+		modi_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+
+		/* Release the lock that was grabbed by the real function
+		 */
+		if( result == 0 )
+		{
+			pthread_rwlock_unlock(
+			 read_write_lock );
+		}
+		return( EINVAL );
+	}
+	else if( modi_test_pthread_rwlock_wrlock_attempts_before_fail > 0 )
+	{
+		modi_test_pthread_rwlock_wrlock_attempts_before_fail--;
+	}
+	return( result );
+}
+
+#endif /* defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
+
+#if defined( HAVE_LIBINTL_H )
+
+static char *(*modi_test_real_bindtextdomain)( const char *, const char * ) = NULL;
+int modi_test_bindtextdomain_attempts_before_fail = -1;
+
+/* Custom bindtextdomain for testing function error cases
+ * Returns the directory name or NULL on error
+ */
+char *bindtextdomain(
+     const char *domain_name,
+     const char *directory_name )
+{
+	char *result = NULL;
+
+	if( modi_test_real_bindtextdomain == NULL )
+	{
+		modi_test_real_bindtextdomain = dlsym(
+		                                RTLD_NEXT,
+		                                "bindtextdomain" );
+
+		if( modi_test_real_bindtextdomain == NULL )
+		{
+			return( NULL );
+		}
+	}
+	if( modi_test_bindtextdomain_attempts_before_fail == 0 )
+	{
+		modi_test_bindtextdomain_attempts_before_fail = -1;
+
+		return( NULL );
+	}
+	else if( modi_test_bindtextdomain_attempts_before_fail > 0 )
+	{
+		modi_test_bindtextdomain_attempts_before_fail--;
+	}
+	result = modi_test_real_bindtextdomain(
+	          domain_name,
+	          directory_name );
+
+	return( result );
+}
+
+#endif /* defined( HAVE_LIBINTL_H ) */
+
+#if defined( HAVE_DIRENT_H )
+
+static int (*modi_test_real_closedir)( DIR * ) = NULL;
+int modi_test_closedir_attempts_before_fail = -1;
+
+/* Custom closedir for testing function error cases
+ * Returns 0 if successful or -1 on error
+ */
+int closedir(
+     DIR *directory_stream )
+{
+	int result = 0;
+
+	if( modi_test_real_closedir == NULL )
+	{
+		modi_test_real_closedir = dlsym(
+		                          RTLD_NEXT,
+		                          "closedir" );
+
+		if( modi_test_real_closedir == NULL )
+		{
+			return( -1 );
+		}
+	}
+	/* The real function is called first so that the directory stream is freed
+	 */
+	result = modi_test_real_closedir(
+	          directory_stream );
+
+	if( modi_test_closedir_attempts_before_fail == 0 )
+	{
+		modi_test_closedir_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( modi_test_closedir_attempts_before_fail > 0 )
+	{
+		modi_test_closedir_attempts_before_fail--;
+	}
+	return( result );
+}
+
+#endif /* defined( HAVE_DIRENT_H ) */
+
+#if defined( HAVE_LOCALE_H )
+
+static struct lconv *(*modi_test_real_localeconv)( void ) = NULL;
+int modi_test_localeconv_attempts_before_fail = -1;
+
+/* Custom localeconv for testing function error cases
+ * Returns the locale information or NULL on error
+ */
+struct lconv *localeconv(
+      void )
+{
+	struct lconv *result = NULL;
+
+	if( modi_test_real_localeconv == NULL )
+	{
+		modi_test_real_localeconv = dlsym(
+		                            RTLD_NEXT,
+		                            "localeconv" );
+
+		if( modi_test_real_localeconv == NULL )
+		{
+			return( NULL );
+		}
+	}
+	if( modi_test_localeconv_attempts_before_fail == 0 )
+	{
+		modi_test_localeconv_attempts_before_fail = -1;
+
+		return( NULL );
+	}
+	else if( modi_test_localeconv_attempts_before_fail > 0 )
+	{
+		modi_test_localeconv_attempts_before_fail--;
+	}
+	result = modi_test_real_localeconv();
+
+	return( result );
+}
+
+#endif /* defined( HAVE_LOCALE_H ) */
+
+#if defined( HAVE_STDIO_H )
+
+static int (*modi_test_real_setvbuf)( FILE *, char *, int, size_t ) = NULL;
+int modi_test_setvbuf_attempts_before_fail = -1;
+
+/* Custom setvbuf for testing function error cases
+ * Returns 0 if successful or a non-zero value on error
+ */
+int setvbuf(
+     FILE *stream,
+     char *buffer,
+     int mode,
+     size_t size )
+{
+	int result = 0;
+
+	if( modi_test_real_setvbuf == NULL )
+	{
+		modi_test_real_setvbuf = dlsym(
+		                         RTLD_NEXT,
+		                         "setvbuf" );
+
+		if( modi_test_real_setvbuf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( modi_test_setvbuf_attempts_before_fail == 0 )
+	{
+		modi_test_setvbuf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( modi_test_setvbuf_attempts_before_fail > 0 )
+	{
+		modi_test_setvbuf_attempts_before_fail--;
+	}
+	result = modi_test_real_setvbuf(
+	          stream,
+	          buffer,
+	          mode,
+	          size );
+
+	return( result );
+}
+
+#endif /* defined( HAVE_STDIO_H ) */
+
+#if defined( HAVE_STDIO_H )
+
+static int (*modi_test_real_vsnprintf)( char *, size_t, const char *, va_list ) = NULL;
+int modi_test_snprintf_attempts_before_fail                                     = -1;
+
+/* Custom snprintf for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns the number of characters printed or -1 on error
+ */
+int snprintf(
+     char *string,
+     size_t size,
+     const char *format,
+     ... )
+{
+	va_list argument_list;
+
+	int result = 0;
+
+	if( modi_test_real_vsnprintf == NULL )
+	{
+		modi_test_real_vsnprintf = dlsym(
+		                            RTLD_NEXT,
+		                            "vsnprintf" );
+
+		if( modi_test_real_vsnprintf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( modi_test_snprintf_attempts_before_fail == 0 )
+	{
+		modi_test_snprintf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( modi_test_snprintf_attempts_before_fail > 0 )
+	{
+		modi_test_snprintf_attempts_before_fail--;
+	}
+	va_start(
+	 argument_list,
+	 format );
+
+	result = modi_test_real_vsnprintf(
+	          string,
+	          size,
+	          format,
+	          argument_list );
+
+	va_end(
+	 argument_list );
+
+	return( result );
+}
+
+#endif /* defined( HAVE_STDIO_H ) */
 
 #if defined( HAVE_SIGNAL_H )
 

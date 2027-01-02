@@ -935,6 +935,193 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_huffman_tree functions with unsupported values
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_huffman_tree_unsupported_values(
+     void )
+{
+	uint8_t empty_code_sizes[ 4 ] = {
+		0, 0, 0, 0 };
+
+	uint8_t oversized_code_sizes[ 4 ] = {
+		1, 16, 0, 0 };
+
+	uint8_t over_subscribed_code_sizes[ 4 ] = {
+		1, 1, 1, 0 };
+
+	libcerror_error_t *error             = NULL;
+	libmodi_huffman_tree_t *huffman_tree = NULL;
+	int result                           = 0;
+
+	/* Test error cases
+	 */
+	result = libmodi_huffman_tree_initialize(
+	          &huffman_tree,
+	          1025,
+	          15,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_huffman_tree_initialize(
+	          &huffman_tree,
+	          -1,
+	          15,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_huffman_tree_initialize(
+	          &huffman_tree,
+	          288,
+	          33,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          15,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A tree without codes is not built
+	 */
+	result = libmodi_huffman_tree_build(
+	          huffman_tree,
+	          empty_code_sizes,
+	          4,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libmodi_huffman_tree_build(
+	          huffman_tree,
+	          oversized_code_sizes,
+	          4,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_huffman_tree_build(
+	          huffman_tree,
+	          over_subscribed_code_sizes,
+	          4,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	huffman_tree->maximum_code_size = 0;
+
+	result = libmodi_huffman_tree_build(
+	          huffman_tree,
+	          empty_code_sizes,
+	          4,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	huffman_tree->maximum_code_size = 15;
+
+	result = libmodi_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( huffman_tree != NULL )
+	{
+		libmodi_huffman_tree_free(
+		 &huffman_tree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -965,6 +1152,10 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_huffman_tree_build",
 	 modi_test_huffman_tree_build );
+
+	MODI_TEST_RUN(
+	 "libmodi_huffman_tree_build",
+	 modi_test_huffman_tree_unsupported_values );
 
 	MODI_TEST_RUN(
 	 "libmodi_huffman_tree_get_symbol_from_bit_stream",

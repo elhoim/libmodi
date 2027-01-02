@@ -39,6 +39,8 @@
 #include "../libmodi/libmodi_block_chunks_data_handle.h"
 #include "../libmodi/libmodi_definitions.h"
 #include "../libmodi/libmodi_io_handle.h"
+#include "../libmodi/libmodi_libfcache.h"
+#include "../libmodi/libmodi_data_block.h"
 #include "../libmodi/libmodi_libfdata.h"
 
 #if defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT )
@@ -55,7 +57,7 @@ int modi_test_block_chunks_data_handle_initialize(
 	int result                                      = 0;
 
 #if defined( HAVE_MODI_TEST_MEMORY )
-	int number_of_malloc_fail_tests                 = 3;
+	int number_of_malloc_fail_tests                 = 5;
 	int number_of_memset_fail_tests                 = 1;
 	int test_number                                 = 0;
 #endif
@@ -1213,6 +1215,394 @@ on_error:
 	return( 0 );
 }
 
+/* The value of the data block that is returned by the read element data function
+ * 0 is a missing data block, 1 a data block without data, 2 a data block that is too
+ * small and 3 a data block that cannot be freed
+ */
+int modi_test_block_chunks_data_handle_data_block_type = 0;
+
+/* Frees a data block and returns an error
+ * Returns -1
+ */
+int modi_test_block_chunks_data_handle_failing_data_block_free(
+     libmodi_data_block_t **data_block,
+     libcerror_error_t **error )
+{
+	libmodi_data_block_free(
+	 data_block,
+	 error );
+
+	libcerror_error_set(
+	 error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+	 "%s: unable to free data block.",
+	 "modi_test_block_chunks_data_handle_failing_data_block_free" );
+
+	return( -1 );
+}
+
+/* Reads element data, which sets a data block of the selected type
+ * Returns 1 if successful or -1 on error
+ */
+int modi_test_block_chunks_data_handle_read_element_data(
+     intptr_t *data_handle MODI_TEST_ATTRIBUTE_UNUSED,
+     intptr_t *file_io_handle,
+     libfdata_list_element_t *element,
+     libfdata_cache_t *cache,
+     int element_data_file_index MODI_TEST_ATTRIBUTE_UNUSED,
+     off64_t element_data_offset MODI_TEST_ATTRIBUTE_UNUSED,
+     size64_t element_data_size MODI_TEST_ATTRIBUTE_UNUSED,
+     uint32_t element_data_flags MODI_TEST_ATTRIBUTE_UNUSED,
+     uint8_t read_flags MODI_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	libmodi_data_block_t *data_block = NULL;
+
+	MODI_TEST_UNREFERENCED_PARAMETER( data_handle )
+	MODI_TEST_UNREFERENCED_PARAMETER( element_data_file_index )
+	MODI_TEST_UNREFERENCED_PARAMETER( element_data_offset )
+	MODI_TEST_UNREFERENCED_PARAMETER( element_data_size )
+	MODI_TEST_UNREFERENCED_PARAMETER( element_data_flags )
+	MODI_TEST_UNREFERENCED_PARAMETER( read_flags )
+
+	if( modi_test_block_chunks_data_handle_data_block_type != 0 )
+	{
+		if( libmodi_data_block_initialize(
+		     &data_block,
+		     ( modi_test_block_chunks_data_handle_data_block_type == 2 ) ? 16 : 512,
+		     error ) != 1 )
+		{
+			return( -1 );
+		}
+		if( modi_test_block_chunks_data_handle_data_block_type == 1 )
+		{
+			memory_free(
+			 data_block->data );
+
+			data_block->data = NULL;
+		}
+		else if( memory_set(
+		          data_block->data,
+		          0x5a,
+		          data_block->data_size ) == NULL )
+		{
+			libmodi_data_block_free(
+			 &data_block,
+			 NULL );
+
+			return( -1 );
+		}
+	}
+	if( libfdata_list_element_set_element_value(
+	     element,
+	     file_io_handle,
+	     cache,
+	     (intptr_t *) data_block,
+	     ( modi_test_block_chunks_data_handle_data_block_type == 3 ) ?
+	     (int (*)(intptr_t **, libcerror_error_t **)) &modi_test_block_chunks_data_handle_failing_data_block_free :
+	     (int (*)(intptr_t **, libcerror_error_t **)) &libmodi_data_block_free,
+	     LIBFDATA_LIST_ELEMENT_VALUE_FLAG_MANAGED,
+	     error ) != 1 )
+	{
+		libmodi_data_block_free(
+		 &data_block,
+		 NULL );
+
+		return( -1 );
+	}
+	return( 1 );
+}
+
+/* Tests the libmodi_block_chunks_data_handle functions with unexpected data blocks
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_block_chunks_data_handle_unexpected_data_blocks(
+     void )
+{
+	uint8_t expected_segment_data[ 16 ];
+	uint8_t segment_data[ 16 ];
+
+	libcerror_error_t *error                        = NULL;
+	libfdata_list_t *container                      = NULL;
+	libfdata_list_t *original_container             = NULL;
+	libmodi_block_chunks_data_handle_t *data_handle = NULL;
+	libmodi_io_handle_t *io_handle                  = NULL;
+	ssize_t read_count                              = 0;
+	int result                                      = 0;
+	int segment_index                               = 0;
+
+	/* Initialize test
+	 */
+	result = libmodi_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->band_data_size = 512;
+
+	if( memory_set(
+	     expected_segment_data,
+	     0x5a,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	for( modi_test_block_chunks_data_handle_data_block_type = 0;
+	     modi_test_block_chunks_data_handle_data_block_type < 4;
+	     modi_test_block_chunks_data_handle_data_block_type++ )
+	{
+		result = libmodi_block_chunks_data_handle_initialize(
+		          &data_handle,
+		          io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_initialize(
+		          &container,
+		          NULL,
+		          NULL,
+		          NULL,
+		          &modi_test_block_chunks_data_handle_read_element_data,
+		          NULL,
+		          LIBFDATA_DATA_HANDLE_FLAG_NON_MANAGED,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_append_element_with_mapped_size(
+		          container,
+		          &segment_index,
+		          0,
+		          0,
+		          512,
+		          0,
+		          512,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		original_container             = data_handle->block_chunks_list;
+		data_handle->block_chunks_list = container;
+		container                      = original_container;
+		original_container             = NULL;
+
+		/* A data block that is missing, incomplete or too small for the offset cannot be read
+		 */
+		data_handle->current_offset = ( modi_test_block_chunks_data_handle_data_block_type == 2 ) ? 100 : 0;
+
+		read_count = libmodi_block_chunks_data_handle_read_segment_data(
+		              data_handle,
+		              NULL,
+		              0,
+		              0,
+		              segment_data,
+		              16,
+		              0,
+		              0,
+		              &error );
+
+		MODI_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) ( ( modi_test_block_chunks_data_handle_data_block_type == 3 ) ? 16 : -1 ) );
+
+		if( modi_test_block_chunks_data_handle_data_block_type == 3 )
+		{
+			MODI_TEST_ASSERT_IS_NULL(
+			 "error",
+			 error );
+
+			result = memory_compare(
+			          segment_data,
+			          expected_segment_data,
+			          16 );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+		}
+		else
+		{
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libmodi_block_chunks_data_handle_free(
+		          &data_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 ( ( modi_test_block_chunks_data_handle_data_block_type == 3 ) ? -1 : 1 ) );
+
+		MODI_TEST_ASSERT_IS_NULL(
+		 "data_handle",
+		 data_handle );
+
+		if( error != NULL )
+		{
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfdata_list_free(
+		          &container,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test error cases: size cannot be determined
+	 */
+	result = libmodi_block_chunks_data_handle_initialize(
+	          &data_handle,
+	          io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	original_container             = data_handle->block_chunks_list;
+	data_handle->block_chunks_list = NULL;
+
+	data_handle->current_offset = 0;
+
+	read_count = libmodi_block_chunks_data_handle_read_segment_data(
+	              data_handle,
+	              NULL,
+	              0,
+	              0,
+	              segment_data,
+	              16,
+	              0,
+	              0,
+	              &error );
+
+	MODI_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	data_handle->block_chunks_list = original_container;
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ )
+	/* Test reading a sparse segment with memset failing
+	 */
+	data_handle->current_offset = 0;
+	data_handle->data_size      = 512;
+
+	modi_test_memset_attempts_before_fail = 0;
+
+	read_count = libmodi_block_chunks_data_handle_read_segment_data(
+	              data_handle,
+	              NULL,
+	              0,
+	              0,
+	              segment_data,
+	              16,
+	              LIBFDATA_RANGE_FLAG_IS_SPARSE,
+	              0,
+	              &error );
+
+	if( modi_test_memset_attempts_before_fail != -1 )
+	{
+		modi_test_memset_attempts_before_fail = -1;
+	}
+	else
+	{
+		MODI_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) && !defined( __OPTIMIZE__ ) */
+
+	result = libmodi_block_chunks_data_handle_free(
+	          &data_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libmodi_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( data_handle != NULL )
+	{
+		libmodi_block_chunks_data_handle_free(
+		 &data_handle,
+		 NULL );
+	}
+	if( container != NULL )
+	{
+		libfdata_list_free(
+		 &container,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libmodi_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -1247,6 +1637,10 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_block_chunks_data_handle_read_segment_data",
 	 modi_test_block_chunks_data_handle_read_segment_data );
+
+	MODI_TEST_RUN(
+	 "libmodi_block_chunks_data_handle_read_segment_data",
+	 modi_test_block_chunks_data_handle_unexpected_data_blocks );
 
 	MODI_TEST_RUN(
 	 "libmodi_block_chunks_data_handle_seek_segment_offset",

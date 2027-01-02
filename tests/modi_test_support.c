@@ -43,6 +43,7 @@
 #include "modi_test_getopt.h"
 #include "modi_test_libbfio.h"
 #include "modi_test_libcdirectory.h"
+#include "modi_test_function_hooks.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_libcpath.h"
 #include "modi_test_libmodi.h"
@@ -1540,6 +1541,224 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_check_file_signature_file_io_handle function with a failing file IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_check_file_signature_failing_file_io_handle(
+     void )
+{
+	modi_test_failing_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int failing_function             = 0;
+	int result                       = 0;
+
+	for( failing_function = 0;
+	     failing_function <= MODI_TEST_FAILING_FUNCTION_SHORT_READ;
+	     failing_function++ )
+	{
+		io_handle.failing_function = failing_function;
+		io_handle.offset           = 0;
+		io_handle.size             = 4096;
+		io_handle.is_open          = 0;
+
+		result = modi_test_failing_file_io_handle_initialize(
+		          &file_io_handle,
+		          &io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libmodi_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		if( failing_function == 0 )
+		{
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			MODI_TEST_ASSERT_IS_NULL(
+			 "error",
+			 error );
+		}
+		else
+		{
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			MODI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		io_handle.failing_function = 0;
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+/* Tests the libmodi_check_file_signature function of a file and a directory with
+ * failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_check_file_signature_function_failures(
+     void )
+{
+	uint8_t data[ 1024 ];
+
+	int *attempts_before_fail[ 5 ] = {
+		&modi_test_closedir_attempts_before_fail,
+		&modi_test_pthread_rwlock_destroy_attempts_before_fail,
+		&modi_test_pthread_rwlock_rdlock_attempts_before_fail,
+		&modi_test_pthread_rwlock_unlock_attempts_before_fail,
+		&modi_test_pthread_rwlock_wrlock_attempts_before_fail };
+
+	const char *paths[ 2 ] = {
+		"modi_test_support.raw", "." };
+
+	/* The file does not have a signature and the directory does not contain an Info.plist
+	 */
+	int expected_results[ 2 ] = {
+		0, -1 };
+
+	const char *filename     = "modi_test_support.raw";
+	libcerror_error_t *error = NULL;
+	int has_failed           = 0;
+	int hook_index           = 0;
+	int path_index           = 0;
+	int result               = 0;
+	int test_number          = 0;
+
+	if( memory_set(
+	     data,
+	     0,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = modi_test_write_file(
+	          filename,
+	          data,
+	          1024 );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( path_index = 0;
+	     path_index < 2;
+	     path_index++ )
+	{
+		for( hook_index = 0;
+		     hook_index < 5;
+		     hook_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 100;
+			     test_number++ )
+			{
+				*( attempts_before_fail[ hook_index ] ) = test_number;
+
+				result = libmodi_check_file_signature(
+				          paths[ path_index ],
+				          &error );
+
+				has_failed = (int) ( *( attempts_before_fail[ hook_index ] ) == -1 );
+
+				*( attempts_before_fail[ hook_index ] ) = -1;
+
+				/* Neither the file nor the directory has a signature
+				 */
+				if( has_failed == 0 )
+				{
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 expected_results[ path_index ] );
+
+					if( error != NULL )
+					{
+						libcerror_error_free(
+						 &error );
+					}
+					break;
+				}
+				/* A failure is either reported or has no effect on the result
+				 */
+				if( result == -1 )
+				{
+					MODI_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+				else
+				{
+					MODI_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 expected_results[ path_index ] );
+				}
+			}
+		}
+	}
+	remove(
+	 filename );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	remove(
+	 filename );
+
+	return( 0 );
+}
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1599,6 +1818,18 @@ int main(
 	MODI_TEST_RUN(
 	 "libmodi_set_codepage",
 	 modi_test_set_codepage );
+
+	MODI_TEST_RUN(
+	 "libmodi_check_file_signature_file_io_handle",
+	 modi_test_check_file_signature_failing_file_io_handle );
+
+#if defined( MODI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+	MODI_TEST_RUN(
+	 "libmodi_check_file_signature",
+	 modi_test_check_file_signature_function_failures );
+
+#endif
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 

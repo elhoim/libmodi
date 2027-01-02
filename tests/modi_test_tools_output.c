@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #endif
 
+#include "modi_test_function_hooks.h"
 #include "modi_test_libcerror.h"
 #include "modi_test_macros.h"
 #include "modi_test_unused.h"
@@ -62,6 +63,24 @@ int modi_test_tools_output_initialize(
 	MODI_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test error cases
+	 */
+	result = moditools_output_initialize(
+	          -1,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
 
 	return( 1 );
 
@@ -320,6 +339,66 @@ on_error:
 	return( 0 );
 }
 
+#if defined( MODI_TEST_FUNCTION_HOOKS )
+
+/* Tests the moditools_output_initialize function with setvbuf failing
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_tools_output_initialize_function_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Test setvbuf of stdout and of stderr failing
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		modi_test_setvbuf_attempts_before_fail = test_number;
+
+		result = moditools_output_initialize(
+		          _IONBF,
+		          &error );
+
+		modi_test_setvbuf_attempts_before_fail = -1;
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = moditools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( MODI_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -346,6 +425,12 @@ int main(
 	MODI_TEST_RUN(
 	 "moditools_output_version_fprint",
 	 modi_test_tools_output_version_fprint );
+
+#if defined( MODI_TEST_FUNCTION_HOOKS )
+	MODI_TEST_RUN(
+	 "moditools_output_initialize",
+	 modi_test_tools_output_initialize_function_failures );
+#endif
 
 	return( EXIT_SUCCESS );
 

@@ -51,9 +51,31 @@ extern "C" {
 
 #if defined( MODI_TEST_FUNCTION_HOOKS )
 
+extern int modi_test_bindtextdomain_attempts_before_fail;
+
+extern int modi_test_closedir_attempts_before_fail;
+
+extern int modi_test_localeconv_attempts_before_fail;
+
+extern int modi_test_setvbuf_attempts_before_fail;
+
+extern int modi_test_snprintf_attempts_before_fail;
+
 extern int modi_test_fclose_attempts_before_fail;
 
 extern int modi_test_fprintf_attempts_before_fail;
+
+#if defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+extern int modi_test_pthread_rwlock_destroy_attempts_before_fail;
+
+extern int modi_test_pthread_rwlock_rdlock_attempts_before_fail;
+
+extern int modi_test_pthread_rwlock_unlock_attempts_before_fail;
+
+extern int modi_test_pthread_rwlock_wrlock_attempts_before_fail;
+
+#endif /* defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
 
 extern int modi_test_signal_attempts_before_fail;
 

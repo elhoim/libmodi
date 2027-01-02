@@ -34,6 +34,7 @@
 #include "modi_test_memory.h"
 #include "modi_test_unused.h"
 
+#include "../libmodi/libmodi_libcdata.h"
 #include "../libmodi/libmodi_udif_block_table.h"
 #include "../libmodi/libmodi_udif_block_table_entry.h"
 
@@ -70,7 +71,7 @@ int modi_test_udif_block_table_initialize(
 	int result                              = 0;
 
 #if defined( HAVE_MODI_TEST_MEMORY )
-	int number_of_malloc_fail_tests         = 1;
+	int number_of_malloc_fail_tests         = 2;
 	int number_of_memset_fail_tests         = 1;
 	int test_number                         = 0;
 #endif
@@ -301,6 +302,10 @@ int modi_test_udif_block_table_read_data(
 	libcerror_error_t *error                = NULL;
 	libmodi_udif_block_table_t *block_table = NULL;
 	int result                              = 0;
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+	int test_number                         = 0;
+#endif
 
 	/* Initialize test
 	 */
@@ -590,6 +595,127 @@ int modi_test_udif_block_table_read_data(
 	MODI_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if defined( HAVE_MODI_TEST_MEMORY )
+
+	/* Test libmodi_udif_block_table_read_data with malloc failing
+	 */
+	for( test_number = 0;
+	     test_number < 2000;
+	     test_number++ )
+	{
+		result = libmodi_udif_block_table_initialize(
+		          &block_table,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		modi_test_malloc_attempts_before_fail = test_number;
+
+		result = libmodi_udif_block_table_read_data(
+		          block_table,
+		          modi_test_udif_block_table_data1,
+		          284,
+		          &error );
+
+		if( modi_test_malloc_attempts_before_fail != -1 )
+		{
+			modi_test_malloc_attempts_before_fail = -1;
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libmodi_udif_block_table_free(
+			          &block_table,
+			          &error );
+
+			MODI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		MODI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libmodi_udif_block_table_free(
+		          &block_table,
+		          &error );
+
+		MODI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test libmodi_udif_block_table_read_data with the entries array failing to grow
+	 */
+	result = libmodi_udif_block_table_initialize(
+	          &block_table,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_resize(
+	          block_table->entries_array,
+	          16,
+	          NULL,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	modi_test_realloc_attempts_before_fail = 0;
+
+	result = libmodi_udif_block_table_read_data(
+	          block_table,
+	          modi_test_udif_block_table_data1,
+	          284,
+	          &error );
+
+	modi_test_realloc_attempts_before_fail = -1;
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_udif_block_table_free(
+	          &block_table,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_MODI_TEST_MEMORY ) */
 
 	return( 1 );
 
