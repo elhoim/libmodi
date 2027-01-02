@@ -62,10 +62,15 @@ struct modi_sparse_image_header
 	 */
 	uint8_t number_of_sectors[ 4 ];
 
-	/* Unknown
-	 * Consists of 12 bytes
+	/* The next index node offset
+	 * Consists of 8 bytes
 	 */
-	uint8_t unknown3[ 12 ];
+	uint8_t next_index_node_offset[ 8 ];
+
+	/* Unknown
+	 * Consists of 4 bytes
+	 */
+	uint8_t unknown3[ 4 ];
 
 	/* Unknown
 	 * Consists of 4 bytes
@@ -76,6 +81,40 @@ struct modi_sparse_image_header
 	 * Consists of 28 bytes
 	 */
 	uint8_t unknown5[ 28 ];
+
+	/* Array of band indexes
+	 */
+};
+
+typedef struct modi_sparse_image_index_node modi_sparse_image_index_node_t;
+
+struct modi_sparse_image_index_node
+{
+	/* The signature
+	 * Consists of 4 bytes
+	 * Consists of: sprs
+	 */
+	uint8_t signature[ 4 ];
+
+	/* The index node number
+	 * Consists of 4 bytes
+	 */
+	uint8_t index_node_number[ 4 ];
+
+	/* Unknown
+	 * Consists of 4 bytes
+	 */
+	uint8_t unknown1[ 4 ];
+
+	/* The next index node offset
+	 * Consists of 8 bytes
+	 */
+	uint8_t next_index_node_offset[ 8 ];
+
+	/* Unknown
+	 * Consists of 36 bytes
+	 */
+	uint8_t unknown2[ 36 ];
 
 	/* Array of band indexes
 	 */

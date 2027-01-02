@@ -958,6 +958,330 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_sparse_image_header_read_index_node_data function
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_sparse_image_header_read_index_node_data(
+     void )
+{
+	uint8_t index_node_data[ 4096 ];
+
+	libcerror_error_t *error                           = NULL;
+	libmodi_sparse_image_header_t *sparse_image_header = NULL;
+	int result                                         = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     index_node_data,
+	     0,
+	     4096 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     index_node_data,
+	     "sprs",
+	     4 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_big_endian(
+	 &( index_node_data[ 4 ] ),
+	 1 );
+	byte_stream_copy_from_uint64_big_endian(
+	 &( index_node_data[ 12 ] ),
+	 (uint64_t) 16384 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( index_node_data[ 56 ] ),
+	 3 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( index_node_data[ 60 ] ),
+	 1 );
+
+	result = libmodi_sparse_image_header_initialize(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error case: missing band data offsets
+	 */
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_image_header_read_data(
+	          sparse_image_header,
+	          modi_test_sparse_image_header_data1,
+	          4096,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->next_index_node_offset",
+	 sparse_image_header->next_index_node_offset,
+	 (int64_t) 16384 );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 2 ]",
+	 sparse_image_header->band_data_offsets[ 2 ],
+	 (int64_t) 12288 );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 0 ]",
+	 sparse_image_header->band_data_offsets[ 0 ],
+	 (int64_t) 1060864 );
+
+	/* Test error cases
+	 */
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          NULL,
+	          index_node_data,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          NULL,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          8,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          (size_t) SSIZE_MAX + 1,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          -1,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test error case: next index node offset does not exceed the index node offset
+	 */
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          16384,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test error case: band index exceeds number of bands
+	 */
+	byte_stream_copy_from_uint32_big_endian(
+	 &( index_node_data[ 56 ] ),
+	 99 );
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test error case: unsupported signature
+	 */
+	byte_stream_copy_from_uint32_big_endian(
+	 &( index_node_data[ 56 ] ),
+	 3 );
+	index_node_data[ 0 ] = 0;
+
+	result = libmodi_sparse_image_header_read_index_node_data(
+	          sparse_image_header,
+	          index_node_data,
+	          4096,
+	          8192,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libmodi_sparse_image_header_free(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sparse_image_header != NULL )
+	{
+		libmodi_sparse_image_header_free(
+		 &sparse_image_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests the libmodi_sparse_image_header_read_file_io_handle function
  * Returns 1 if successful or 0 if not
  */
@@ -1191,6 +1515,327 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libmodi_sparse_image_header_read_file_io_handle function with an index node
+ * Returns 1 if successful or 0 if not
+ */
+int modi_test_sparse_image_header_read_file_io_handle_with_index_node(
+     void )
+{
+	uint8_t image_data[ 12288 ];
+
+	libbfio_handle_t *file_io_handle                   = NULL;
+	libcerror_error_t *error                           = NULL;
+	libmodi_sparse_image_header_t *sparse_image_header = NULL;
+	int result                                         = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     image_data,
+	     0,
+	     12288 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     image_data,
+	     "sprs",
+	     4 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_big_endian(
+	 &( image_data[ 8 ] ),
+	 1 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( image_data[ 16 ] ),
+	 1100 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( image_data[ 64 ] ),
+	 1100 );
+	if( memory_copy(
+	     &( image_data[ 8192 ] ),
+	     "sprs",
+	     4 ) == NULL )
+	{
+		goto on_error;
+	}
+	byte_stream_copy_from_uint32_big_endian(
+	 &( image_data[ 8248 ] ),
+	 2 );
+
+	result = libmodi_sparse_image_header_initialize(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          12288,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test more than 1008 bands without an index node
+	 */
+	result = libmodi_sparse_image_header_read_file_io_handle(
+	          sparse_image_header,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	MODI_TEST_ASSERT_EQUAL_UINT32(
+	 "sparse_image_header->number_of_bands",
+	 sparse_image_header->number_of_bands,
+	 (uint32_t) 1100 );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 1099 ]",
+	 sparse_image_header->band_data_offsets[ 1099 ],
+	 (int64_t) 4096 );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 1 ]",
+	 sparse_image_header->band_data_offsets[ 1 ],
+	 (int64_t) 0 );
+
+	result = libmodi_sparse_image_header_free(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test more than 1008 bands with an index node
+	 */
+	byte_stream_copy_from_uint64_big_endian(
+	 &( image_data[ 20 ] ),
+	 (uint64_t) 8192 );
+
+	result = libmodi_sparse_image_header_initialize(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          12288,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libmodi_sparse_image_header_read_file_io_handle(
+	          sparse_image_header,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 1099 ]",
+	 sparse_image_header->band_data_offsets[ 1099 ],
+	 (int64_t) 4096 );
+
+	MODI_TEST_ASSERT_EQUAL_INT64(
+	 "sparse_image_header->band_data_offsets[ 1 ]",
+	 sparse_image_header->band_data_offsets[ 1 ],
+	 (int64_t) 12288 );
+
+	result = libmodi_sparse_image_header_free(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test index node outside of the file
+	 */
+	byte_stream_copy_from_uint64_big_endian(
+	 &( image_data[ 20 ] ),
+	 (uint64_t) 65536 );
+
+	result = libmodi_sparse_image_header_initialize(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = modi_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          12288,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libmodi_sparse_image_header_read_file_io_handle(
+	          sparse_image_header,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	MODI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = modi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libmodi_sparse_image_header_free(
+	          &sparse_image_header,
+	          &error );
+
+	MODI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	MODI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( sparse_image_header != NULL )
+	{
+		libmodi_sparse_image_header_free(
+		 &sparse_image_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 
 /* The main program
@@ -1223,8 +1868,16 @@ int main(
 	 modi_test_sparse_image_header_read_data );
 
 	MODI_TEST_RUN(
+	 "libmodi_sparse_image_header_read_index_node_data",
+	 modi_test_sparse_image_header_read_index_node_data );
+
+	MODI_TEST_RUN(
 	 "libmodi_sparse_image_header_read_file_io_handle",
 	 modi_test_sparse_image_header_read_file_io_handle );
+
+	MODI_TEST_RUN(
+	 "libmodi_sparse_image_header_read_file_io_handle_with_index_node",
+	 modi_test_sparse_image_header_read_file_io_handle_with_index_node );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBMODI_DLL_IMPORT ) */
 

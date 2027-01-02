@@ -453,11 +453,27 @@ The bytes per sector is 512 bytes
 [yellow-background]*Seen: 1*
 | 16 | 4 | | The non-sparse image size in sectors +
 The bytes per sector is 512 bytes
-| 20 | 12 | | [yellow-background]*Unknown (empty values)*
+| 20 | 8 | | The next index node offset +
+The offset is relative from the start of the file or 0 if not set
+| 28 | 4 | | [yellow-background]*Unknown (empty values)*
 | 32 | 4 | | [yellow-background]*Unknown*
 | 36 | 28 | | [yellow-background]*Unknown (empty values)*
-| 64 | ... | | Array of band indexes
-| ... | ... | | [yellow-background]*Unknown (empty values)*
+| 64 | 1008 x 4 | | Array of band indexes
+|===
+
+If the sparse image contains more than 1008 bands the remaining band indexes
+are stored in index nodes. An index node is 4096 bytes in size and consists of:
+
+[cols="1,1,1,5",options="header"]
+|===
+| Offset | Size | Value | Description
+| 0 | 4 | "sprs" | Signature
+| 4 | 4 | | The index node number
+| 8 | 4 | | [yellow-background]*Unknown*
+| 12 | 8 | | The next index node offset +
+The offset is relative from the start of the file or 0 if not set
+| 20 | 36 | | [yellow-background]*Unknown (empty values)*
+| 56 | 1010 x 4 | | Array of band indexes
 |===
 
 The array of band indexes contains 32-bit values that contain the band index
@@ -475,7 +491,8 @@ E.g. if the first band index is 1, then the sparse image data at offset
 sparse image contains 0-bytes in the non-sparse image.
 
 ....
-band data offset = 4096 + ( array index x sectors per band x 512 )
+band data offset = header or index node offset + 4096
+                 + ( array index x sectors per band x 512 )
 original data offset = ( band index - 1 ) x sectors per band x 512
 ....
 
